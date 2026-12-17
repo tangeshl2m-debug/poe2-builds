@@ -72,6 +72,57 @@
       ).join('');
     }
 
+    const buildSelect = document.getElementById('sidebar-build-select');
+    if (buildSelect) {
+      const state = window.POE2.Store.getState();
+      const allBuilds = window.POE2.BUILDS || [];
+      const classBuilds = allBuilds.filter((b) => b.classId === cls.id);
+      const otherBuilds = allBuilds.filter((b) => b.classId !== cls.id);
+      const savedList = state.savedBuilds || [];
+
+      let currentVal = '';
+      if (state.mode === 'curated' && state.sourceBuildId) {
+        currentVal = `curated:${state.sourceBuildId}`;
+      } else if (state.customBuildId && savedList.some((sb) => sb.id === state.customBuildId)) {
+        currentVal = `saved:${state.customBuildId}`;
+      } else {
+        currentVal = '__custom__';
+      }
+
+      const optsHtml = [];
+      if (currentVal === '__custom__') {
+        optsHtml.push(`<option value="__custom__" selected>[Свой] ${escapeHtml(state.title)}</option>`);
+      }
+      if (classBuilds.length) {
+        optsHtml.push(`<optgroup label="Билды класса: ${escapeHtml(cls.nameRu)}">`);
+        classBuilds.forEach((b) => {
+          const val = `curated:${b.id}`;
+          const a = cls.ascendancies.find((x) => x.id === b.ascendancyId);
+          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${escapeHtml(b.title)} (${a ? escapeHtml(a.nameRu) : ''})</option>`);
+        });
+        optsHtml.push('</optgroup>');
+      }
+      if (savedList.length) {
+        optsHtml.push('<optgroup label="Мои сохранённые билды">');
+        savedList.forEach((sb) => {
+          const val = `saved:${sb.id}`;
+          const c = window.POE2.CLASSES.find((x) => x.id === sb.classId);
+          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${escapeHtml(sb.title)} (${c ? escapeHtml(c.nameRu) : ''})</option>`);
+        });
+        optsHtml.push('</optgroup>');
+      }
+      if (otherBuilds.length) {
+        optsHtml.push('<optgroup label="Все остальные встроенные билды">');
+        otherBuilds.forEach((b) => {
+          const val = `curated:${b.id}`;
+          const c = window.POE2.CLASSES.find((x) => x.id === b.classId);
+          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${c ? escapeHtml(c.nameRu) + ': ' : ''}${escapeHtml(b.title)}</option>`);
+        });
+        optsHtml.push('</optgroup>');
+      }
+      buildSelect.innerHTML = optsHtml.join('');
+    }
+
     const nameInput = document.getElementById('sidebar-build-name');
     if (nameInput && document.activeElement !== nameInput) {
       nameInput.value = state.title;
@@ -463,6 +514,27 @@
     document.getElementById('sidebar-asc-select')?.addEventListener('change', (e) => {
       store.switchAscendancy(e.target.value);
     });
+
+    document.getElementById('sidebar-build-select')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val.startsWith('curated:')) {
+        store.loadCuratedBuild(val.slice('curated:'.length));
+      } else if (val.startsWith('saved:')) {
+        store.loadSavedBuild(val.slice('saved:'.length));
+      }
+    });
+
+    function cycleCuratedBuild(delta) {
+      const builds = window.POE2.BUILDS || [];
+      if (!builds.length) return;
+      const curId = store.getState().sourceBuildId;
+      const idx = Math.max(0, builds.findIndex((b) => b.id === curId));
+      const nextIdx = (idx + delta + builds.length) % builds.length;
+      store.loadCuratedBuild(builds[nextIdx].id);
+    }
+
+    document.getElementById('btn-prev-build')?.addEventListener('click', () => cycleCuratedBuild(-1));
+    document.getElementById('btn-next-build')?.addEventListener('click', () => cycleCuratedBuild(1));
 
     document.getElementById('sidebar-build-name')?.addEventListener('change', (e) => {
       store.setBuildTitle(e.target.value);

@@ -96,8 +96,16 @@
                 <select id="sidebar-asc-select" class="select-input"></select>
               </div>
             </div>
-            <div id="sidebar-build-name-wrap" class="build-title-edit mt-10">
-              <label class="field-label" for="sidebar-build-name">Название билда</label>
+            <div class="mt-10">
+              <label class="field-label" for="sidebar-build-select">Выбор билда</label>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <button id="btn-prev-build" type="button" class="icon-btn" style="width:30px;height:30px;flex-shrink:0;" title="Предыдущий билд" aria-label="Предыдущий билд">◀</button>
+                <select id="sidebar-build-select" class="select-input" style="min-width:0;"></select>
+                <button id="btn-next-build" type="button" class="icon-btn" style="width:30px;height:30px;flex-shrink:0;" title="Следующий билд" aria-label="Следующий билд">▶</button>
+              </div>
+            </div>
+            <div id="sidebar-build-name-wrap" class="build-title-edit mt-8">
+              <label class="field-label" for="sidebar-build-name">Название (можно переименовать)</label>
               <input id="sidebar-build-name" type="text" class="text-input" maxlength="64" />
             </div>
           </section>
