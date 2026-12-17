@@ -1193,6 +1193,57 @@
   flex-shrink: 0;
 }
 
+.gem-icon-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1.5px solid var(--gold-etched);
+  background: #120f0d;
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.gem-icon-frame--active,
+.gem-icon-frame--spirit {
+  border-radius: 6px;
+}
+
+.gem-icon-frame--support {
+  border-radius: 50%;
+}
+
+.gem-icon-frame--str {
+  border-color: #d9534f;
+}
+
+.gem-icon-frame--dex {
+  border-color: #4da66b;
+}
+
+.gem-icon-frame--int {
+  border-color: #4a8fd4;
+}
+
+.gem-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.build-card__skill-val {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.build-card__meta-box .gem-icon-frame {
+  display: inline-flex;
+}
+
 .gem-mini-input {
   width: 48px;
   padding: 2px 5px;

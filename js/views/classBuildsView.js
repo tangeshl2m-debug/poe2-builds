@@ -100,7 +100,9 @@
                   <div class="build-card__meta-box mt-10">
                     <div>
                       <span>Главный скил</span>
-                      <strong>${mainSkill ? escapeHtml(mainSkill.nameRu) : '—'}</strong>
+                      ${mainSkill
+                        ? `<div class="build-card__skill-val">${window.POE2.renderGemIcon ? window.POE2.renderGemIcon(mainSkill, 20) : ''}<strong>${escapeHtml(state.lang === 'en' ? mainSkill.nameEn : mainSkill.nameRu)}</strong></div>`
+                        : '<strong>—</strong>'}
                     </div>
                     <div>
                       <span>Пассивки (Эндгейм)</span>

@@ -58,7 +58,7 @@ for (const relPath of DATA_FILES) {
   vm.runInContext(code, sandbox, { filename: relPath });
 }
 
-const { CLASSES = [], BUILDS = [], GemLookup = {}, PASSIVE_TREE = {} } = windowStub.POE2;
+const { CLASSES = [], BUILDS = [], GEMS = {}, GemLookup = {}, PASSIVE_TREE = {} } = windowStub.POE2;
 const nodeMap = PASSIVE_TREE.nodeMap || {};
 const errors = [];
 
@@ -128,11 +128,39 @@ for (const b of BUILDS) {
   }
 }
 
+let validIcons = 0;
+for (const cat of ['active', 'spirit', 'support']) {
+  for (const g of GEMS[cat] || []) {
+    if (!g.nameRu || !g.nameEn) {
+      errors.push(`Gem ${cat}/${g.id}: missing nameRu or nameEn`);
+    }
+    if (!g.iconImg || !g.iconImg.startsWith('assets/skills/')) {
+      errors.push(`Gem ${cat}/${g.id}: invalid iconImg "${g.iconImg}"`);
+      continue;
+    }
+    const iconAbs = path.join(rootDir, g.iconImg);
+    if (!fs.existsSync(iconAbs)) {
+      errors.push(`Gem ${cat}/${g.id}: missing icon file "${g.iconImg}"`);
+      continue;
+    }
+    const buf = fs.readFileSync(iconAbs);
+    const isWebp =
+      buf.length > 100 &&
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP';
+    if (!isWebp) {
+      errors.push(`Gem ${cat}/${g.id}: invalid or corrupt WebP "${g.iconImg}" (${buf.length} bytes)`);
+      continue;
+    }
+    validIcons++;
+  }
+}
+
 const authorBuilds = BUILDS.filter((b) => b.tier === 'S+').length;
 const totalGems = Object.keys(GemLookup).length;
 
 console.log(
-  `Classes: ${CLASSES.length} Builds: ${BUILDS.length} AuthorBuilds: ${authorBuilds} Gems: ${totalGems} Errors: ${errors.length}`
+  `Classes: ${CLASSES.length} Builds: ${BUILDS.length} AuthorBuilds: ${authorBuilds} Gems: ${totalGems} Icons: ${validIcons} Errors: ${errors.length}`
 );
 if (errors.length > 0) {
   for (const err of errors) console.error('ERROR:', err);

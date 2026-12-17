@@ -18,14 +18,18 @@
     im.src = 'assets/tree/skills.webp';
   })();
 
-  function renderGemIcon(gem) {
+  function renderGemIcon(gem, size = 32) {
+    if (gem && gem.iconImg) {
+      const typeCls = gem.type || 'active';
+      const attrCls = gem.attr || 'int';
+      return `<span class="gem-icon-frame gem-icon-frame--${typeCls} gem-icon-frame--${attrCls}" style="width:${size}px;height:${size}px;"><img class="gem-icon-img" src="${escapeHtml(gem.iconImg)}" alt="${escapeHtml(gem.nameRu)}" decoding="async" /></span>`;
+    }
     const sprites = window.POE2.PASSIVE_TREE?.sprites?.skills || {};
     const sp = gem && gem.icon ? sprites[gem.icon] : null;
     if (!sp || !skillsImgDimensions.w) {
       return `<span class="gem-orb gem-orb--${gem ? gem.attr : 'int'}"></span>`;
     }
     const [sx, sy, sw, sh] = sp;
-    const size = 28;
     const scaleX = size / sw;
     const scaleY = size / sh;
     const bgW = Math.round(skillsImgDimensions.w * scaleX);
@@ -36,14 +40,20 @@
     return `<span class="gem-sprite-icon" style="width:${size}px;height:${size}px;border-color:${borderCol};background-image:url('assets/tree/skills.webp');background-size:${bgW}px ${bgH}px;background-position:${posX}px ${posY}px;"></span>`;
   }
 
+  window.POE2.renderGemIcon = renderGemIcon;
+
   function renderGemButton(gem, attrs) {
     if (!gem) return '';
+    const lang = window.POE2.Store?.getState?.().lang || 'ru';
+    const primaryName = lang === 'en' ? gem.nameEn : gem.nameRu;
+    const secondaryName = lang === 'en' ? gem.nameRu : gem.nameEn;
+    const iconSize = attrs.isMain ? 34 : 28;
     return `
       <button type="button" class="gem-node ${attrs.isMain ? 'gem-node--active' : ''}" ${attrs.dataAttrs || ''} title="${escapeHtml(gem.desc)}">
-        ${renderGemIcon(gem)}
+        ${renderGemIcon(gem, iconSize)}
         <span class="gem-node__text">
-          <span class="gem-node__ru">${escapeHtml(gem.nameRu)}</span>
-          <span class="gem-node__en">${escapeHtml(gem.nameEn)}${gem.spiritCost ? ` · ${gem.spiritCost} Духа` : ''}</span>
+          <span class="gem-node__ru">${escapeHtml(primaryName)}</span>
+          <span class="gem-node__en">${escapeHtml(secondaryName)}${gem.spiritCost ? ` · ${gem.spiritCost} Духа` : ''}</span>
         </span>
       </button>
     `;
@@ -327,18 +337,23 @@
             g.nameEn.toLowerCase().includes(query) ||
             g.desc.toLowerCase().includes(query)
           );
-          grid.innerHTML = filtered.map((g) => `
+          const lang = store.getState().lang || 'ru';
+          grid.innerHTML = filtered.map((g) => {
+            const primaryName = lang === 'en' ? g.nameEn : g.nameRu;
+            const secondaryName = lang === 'en' ? g.nameRu : g.nameEn;
+            return `
             <button type="button" class="gem-pick-item" data-gem-id="${g.id}">
               <div style="display:flex;align-items:center;gap:8px;">
-                ${renderGemIcon(g)}
+                ${renderGemIcon(g, 34)}
                 <div>
-                  <strong style="font-size:13px;">${escapeHtml(g.nameRu)}</strong>
-                  <div style="font-size:11px;color:var(--muted-ash);">${escapeHtml(g.nameEn)}${g.spiritCost ? ` · ${g.spiritCost} Духа` : ''}</div>
+                  <strong style="font-size:13px;">${escapeHtml(primaryName)}</strong>
+                  <div style="font-size:11px;color:var(--muted-ash);">${escapeHtml(secondaryName)}${g.spiritCost ? ` · ${g.spiritCost} Духа` : ''}</div>
                 </div>
               </div>
               <div style="font-size:11.5px;color:var(--parchment-ink);opacity:0.88;">${escapeHtml(g.desc)}</div>
             </button>
-          `).join('');
+          `;
+          }).join('');
 
           grid.querySelectorAll('[data-gem-id]').forEach((btn) => {
             btn.addEventListener('click', () => {

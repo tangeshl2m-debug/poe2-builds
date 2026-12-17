@@ -268,11 +268,12 @@
       { jewels: entry.jewels || {}, gearTier: 'endgame', gearStats: entry.gearStats }
     );
     const mainGem = entry.skills?.active?.[0] && window.POE2.GemLookup[entry.skills.active[0].gemId];
+    const lang = window.POE2.Store?.getState?.().lang || 'ru';
     return {
       title: entry.title,
       classLabel: `${cls.nameRu} (${asc.nameRu})`,
       points: Math.max(0, nodes.length - 1),
-      mainSkill: mainGem ? mainGem.nameRu : '—',
+      mainSkill: mainGem ? (lang === 'en' ? mainGem.nameEn : mainGem.nameRu) : '—',
       stats
     };
   }
