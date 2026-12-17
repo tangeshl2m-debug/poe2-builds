@@ -16,8 +16,11 @@
   <script defer src="js/data/gems.js"></script>
   <script defer src="js/data/poe2RealTree.js"></script>
   <script defer src="js/data/realBuildPaths.js"></script>
+  <script defer src="js/data/treeI18n.js"></script>
+  <script defer src="js/data/jewels.js"></script>
   <script defer src="js/data/passiveTree.js"></script>
   <script defer src="js/data/builds.js"></script>
+  <script defer src="js/engine/shareCodec.js"></script>
   <script defer src="js/engine/state.js"></script>
   <script defer src="js/views/classBuildsView.js"></script>
   <script defer src="js/views/treeRenderer.js"></script>
@@ -53,14 +56,23 @@
       </div>
 
       <div class="top-bar__actions">
-        <button id="btn-clone-build" class="btn btn--secondary" title="Скопировать текущий билд для свободного редактирования">
-          Клонировать в свой
+        <button id="btn-toggle-lang" class="btn btn--ghost" title="Переключить язык названий и описаний узлов (RU / EN)">
+          RU / EN
+        </button>
+        <button id="btn-share-url" class="btn btn--secondary" title="Скопировать короткую ссылку на ваш текущий билд">
+          Поделиться
+        </button>
+        <button id="btn-compare-builds" class="btn btn--ghost" title="Сравнить два билда по DPS, EHP, пассивкам и скилам">
+          Сравнить
+        </button>
+        <button id="btn-clone-build" class="btn btn--ghost" title="Скопировать текущий билд для свободного редактирования">
+          Клонировать
         </button>
         <button id="btn-save-build" class="btn btn--primary" title="Сохранить билд в локальное хранилище">
           Сохранить
         </button>
-        <button id="btn-export-import" class="btn btn--ghost" title="Экспорт и импорт JSON / кода билда">
-          Экспорт / Импорт
+        <button id="btn-export-import" class="btn btn--ghost" title="Экспорт и импорт Path of Building 2 / JSON / ссылки">
+          PoB2 / JSON
         </button>
         <button id="btn-reset-build" class="btn btn--danger-ghost" title="Сбросить изменения к исходному состоянию">
           Сбросить
@@ -169,6 +181,14 @@
               <div class="stat-row">
                 <span>Крит. шанс (бонус)</span>
                 <strong id="stat-crit" class="tabular">+0%</strong>
+              </div>
+              <div class="stat-row">
+                <span>Резисты (О/Х/М/Хс)</span>
+                <strong id="stat-res" class="tabular">75/75/75/0</strong>
+              </div>
+              <div class="stat-row">
+                <span>Эффективное ХП (EHP)</span>
+                <strong id="stat-ehp" class="tabular text-gold">0</strong>
               </div>
               <div class="stat-row stat-row--highlight">
                 <span>Оценка УВС (DPS)</span>

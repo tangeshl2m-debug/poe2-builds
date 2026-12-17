@@ -240,10 +240,21 @@
   }
   .top-bar {
     padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .brand-subtitle {
+    display: none;
+  }
+  .top-bar__actions {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
   }
   .top-bar__actions .btn {
-    padding: 6px 9px;
-    font-size: 12px;
+    padding: 5px 9px;
+    font-size: 11.5px;
   }
   .stage-panel {
     padding: 14px;

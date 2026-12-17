@@ -212,29 +212,84 @@
       return Array.from(set).filter((id) => reachable.has(id));
     },
 
-    computeBuildStats(classObj, allocatedNodeIds, ascendancyObj, allocatedAscIds, skillsConfig, stage) {
-      const gearSpiritByStage = stage === 'endgame' ? 80 : stage === 'cruel' ? 30 : 0;
+    getNodesInRadius(socketId, radius) {
+      const sock = nodeMap[String(socketId)];
+      if (!sock || !radius) return [];
+      const res = [];
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (n.t === 8 || n.a || n.id === sock.id) continue;
+        const d = Math.hypot(n.x - sock.x, n.y - sock.y);
+        if (d <= radius) res.push(n);
+      }
+      return res;
+    },
+
+    getDefaultGearProfile(classObj, tier) {
+      const t = tier || 'mid';
+      const mult = t === 'budget' ? 0.6 : t === 'endgame' ? 1.35 : 1.0;
+      const p = classObj ? classObj.primaryAttr : 'str';
+      const isStr = p.includes('str');
+      const isDex = p.includes('dex');
+      const isInt = p.includes('int');
+
+      return {
+        life: Math.round((isInt && !isStr ? 420 : 680) * mult),
+        es: Math.round((isInt ? 780 : isDex ? 240 : 60) * mult),
+        mana: Math.round((isInt ? 480 : 120) * mult),
+        armour: Math.round((isStr ? 1850 : 320) * mult),
+        evasion: Math.round((isDex ? 1750 : 280) * mult),
+        spirit: Math.round((t === 'budget' ? 30 : t === 'endgame' ? 95 : 65)),
+        str: Math.round((isStr ? 75 : 25) * mult),
+        dex: Math.round((isDex ? 75 : 25) * mult),
+        int: Math.round((isInt ? 75 : 25) * mult),
+        fireRes: Math.round((t === 'budget' ? 95 : t === 'endgame' ? 142 : 125)),
+        coldRes: Math.round((t === 'budget' ? 90 : t === 'endgame' ? 140 : 122)),
+        lightRes: Math.round((t === 'budget' ? 88 : t === 'endgame' ? 138 : 120)),
+        chaosRes: Math.round((t === 'budget' ? 35 : t === 'endgame' ? 115 : 85)),
+        blockChance: isStr ? Math.round(28 * Math.min(1.2, mult)) : 0,
+        weaponDpsPct: Math.round(100 * mult)
+      };
+    },
+
+    computeBuildStats(classObj, allocatedNodeIds, ascendancyObj, allocatedAscIds, skillsConfig, stage, extraCfg) {
+      const cfg = extraCfg || {};
+      const weaponSet = cfg.weaponSetMode === 'set2' ? (cfg.weaponSet2Nodes || []) : (cfg.weaponSet1Nodes || []);
+      const gear = cfg.gearStats || this.getDefaultGearProfile(classObj, cfg.gearTier || (stage === 'acts' ? 'budget' : stage === 'cruel' ? 'mid' : 'endgame'));
+
       const totals = {
-        str: classObj ? classObj.attrs.str : 15,
-        dex: classObj ? classObj.attrs.dex : 15,
-        int: classObj ? classObj.attrs.int : 15,
-        life: classObj ? classObj.baseLife : 500,
+        str: (classObj ? classObj.attrs.str : 15) + (gear.str || 0),
+        dex: (classObj ? classObj.attrs.dex : 15) + (gear.dex || 0),
+        int: (classObj ? classObj.attrs.int : 15) + (gear.int || 0),
+        life: (classObj ? classObj.baseLife : 500) + (gear.life || 0),
         lifePct: 100,
-        mana: classObj ? classObj.baseMana : 200,
+        mana: (classObj ? classObj.baseMana : 200) + (gear.mana || 0),
         manaPct: 100,
-        es: classObj ? classObj.baseEs : 0,
+        es: (classObj ? classObj.baseEs : 0) + (gear.es || 0),
         esPct: 100,
-        spiritMax: (classObj ? classObj.baseSpirit : 100) + gearSpiritByStage,
+        spiritMax: (classObj ? classObj.baseSpirit : 100) + (gear.spirit || 0),
         spiritUsed: 0,
+        armourFlat: gear.armour || 0,
+        evasionFlat: gear.evasion || 0,
         armourPct: 100,
         evasionPct: 100,
-        dpsPct: 100,
+        dpsPct: 100 + (gear.weaponDpsPct || 0),
         critChance: 5,
+        fireRes: (gear.fireRes || 0) - 60, // PoE 2 endgame -60% penalty
+        coldRes: (gear.coldRes || 0) - 60,
+        lightRes: (gear.lightRes || 0) - 60,
+        chaosRes: (gear.chaosRes || 0) - 60,
+        maxFireRes: 75,
+        maxColdRes: 75,
+        maxLightRes: 75,
+        maxChaosRes: 75,
+        blockChance: gear.blockChance || 0,
         keystones: []
       };
 
       const classRealName = classObj ? classObj.realName : '';
-      const seenAll = new Set([...(allocatedNodeIds || []), ...(allocatedAscIds || [])].map(String));
+      const mainAndSet = new Set([...(allocatedNodeIds || []), ...weaponSet].map(String));
+      const seenAll = new Set([...mainAndSet, ...(allocatedAscIds || [])].map(String));
       const keystoneNames = new Set();
 
       seenAll.forEach((id) => {
@@ -245,29 +300,98 @@
           totals.keystones.push(n);
           keystoneNames.add(n.n);
         }
-        (resolved.stats || []).forEach((line) => parseStatLine(line, totals));
+        (resolved.stats || []).forEach((line) => {
+          parseStatLine(line, totals);
+          let m;
+          if ((m = line.match(/\+(\d+)%\s+to\s+Fire Resistance/i))) totals.fireRes += Number(m[1]);
+          if ((m = line.match(/\+(\d+)%\s+to\s+Cold Resistance/i))) totals.coldRes += Number(m[1]);
+          if ((m = line.match(/\+(\d+)%\s+to\s+Lightning Resistance/i))) totals.lightRes += Number(m[1]);
+          if ((m = line.match(/\+(\d+)%\s+to\s+Chaos Resistance/i))) totals.chaosRes += Number(m[1]);
+          if ((m = line.match(/\+(\d+)%\s+to\s+all Elemental Resistances/i))) {
+            const v = Number(m[1]);
+            totals.fireRes += v; totals.coldRes += v; totals.lightRes += v;
+          }
+          if ((m = line.match(/(\d+)%\s+increased Block chance/i))) totals.blockChance += Number(m[1]) * 0.4;
+        });
+      });
+
+      // Smith of Kitava fire res synergy
+      if (ascendancyObj && ascendancyObj.id === 'smith_of_kitava') {
+        totals.maxFireRes = 85;
+        totals.fireRes += 25;
+      }
+
+      // Apply Socketed Jewels & Radius Effects
+      const jewelsMap = cfg.jewels || {};
+      const jewelLookup = window.POE2.JewelLookup || {};
+      Object.entries(jewelsMap).forEach(([sockId, jewelId]) => {
+        if (!mainAndSet.has(String(sockId))) return;
+        const jw = jewelLookup[jewelId];
+        if (!jw) return;
+        const jm = jw.mods || {};
+        if (jm.str) totals.str += jm.str;
+        if (jm.dex) totals.dex += jm.dex;
+        if (jm.int) totals.int += jm.int;
+        if (jm.life) totals.life += jm.life;
+        if (jm.lifePct) totals.lifePct += jm.lifePct;
+        if (jm.manaPct) totals.manaPct += jm.manaPct;
+        if (jm.esPct) totals.esPct += jm.esPct;
+        if (jm.spirit) totals.spiritMax += jm.spirit;
+        if (jm.armourPct) totals.armourPct += jm.armourPct;
+        if (jm.evasionPct) totals.evasionPct += jm.evasionPct;
+        if (jm.dpsPct) totals.dpsPct += jm.dpsPct;
+        if (jm.critChance) totals.critChance += jm.critChance;
+        if (jm.maxFireRes) totals.maxFireRes += jm.maxFireRes;
+        if (jm.allRes) { totals.fireRes += jm.allRes; totals.coldRes += jm.allRes; totals.lightRes += jm.allRes; }
+        if (jm.chaosRes) totals.chaosRes += jm.chaosRes;
+
+        if (jw.radius > 0) {
+          const inRad = this.getNodesInRadius(sockId, jw.radius);
+          let notablesCount = 0;
+          let smallCount = 0;
+          inRad.forEach((rn) => {
+            if (!mainAndSet.has(rn.id)) return;
+            if (rn.t === 1) notablesCount++;
+            else if (rn.t === 0) smallCount++;
+          });
+          if (jw.perNotableInRadius && notablesCount > 0) {
+            const p = jw.perNotableInRadius;
+            if (p.spirit) totals.spiritMax += p.spirit * notablesCount;
+            if (p.dpsPct) totals.dpsPct += p.dpsPct * notablesCount;
+            if (p.lifePct) totals.lifePct += p.lifePct * notablesCount;
+          }
+          if (jw.perSmallInRadius && smallCount > 0) {
+            const p = jw.perSmallInRadius;
+            if (p.armourPct) totals.armourPct += p.armourPct * smallCount;
+            if (p.evasionPct) totals.evasionPct += p.evasionPct * smallCount;
+            if (p.dpsPct) totals.dpsPct += p.dpsPct * smallCount;
+            if (p.critChance) totals.critChance += p.critChance * smallCount;
+            if (p.esPct) totals.esPct += p.esPct * smallCount;
+            if (p.manaPct) totals.manaPct += p.manaPct * smallCount;
+          }
+        }
       });
 
       // Attribute scaling (PoE2: STR -> +2 Life, INT -> +2 Mana)
       totals.life += totals.str * 2;
       totals.mana += totals.int * 2;
 
-      totals.life = Math.round(totals.life * (totals.lifePct / 100));
-      totals.mana = Math.round(totals.mana * (totals.manaPct / 100));
-      totals.es = Math.round((totals.es + (totals.esPct > 100 ? 180 : 0)) * (totals.esPct / 100));
+      let finalLife = Math.round(totals.life * (totals.lifePct / 100));
+      let finalMana = Math.round(totals.mana * (totals.manaPct / 100));
+      let finalEs = Math.round(totals.es * (totals.esPct / 100));
 
-      // Real PoE 2 Keystone mechanical adjustments
       if (keystoneNames.has('Eldritch Battery')) {
-        totals.mana += totals.es;
-        totals.es = 0;
+        finalMana += finalEs;
+        finalEs = 0;
       }
       if (keystoneNames.has('Chaos Inoculation')) {
-        totals.life = 1;
-        totals.es = Math.round(totals.es * 1.35 + 480);
+        finalLife = 1;
+        finalEs = Math.round(finalEs * 1.35 + 480);
+        totals.chaosRes = 100;
       }
       if (keystoneNames.has('Blood Magic')) {
-        totals.life = Math.round(totals.life * 1.15);
-        totals.mana = 0;
+        finalLife = Math.round(finalLife * 1.15);
+        finalMana = 0;
       }
 
       const gemLookup = window.POE2.GemLookup || {};
@@ -282,8 +406,8 @@
         });
       });
 
-      const baseArmour = Math.round((totals.str * 11 + 400) * (totals.armourPct / 100));
-      const baseEvasion = Math.round((totals.dex * 13 + 380) * (totals.evasionPct / 100));
+      const baseArmour = Math.round((totals.str * 6 + totals.armourFlat) * (totals.armourPct / 100));
+      const baseEvasion = Math.round((totals.dex * 6 + totals.evasionFlat) * (totals.evasionPct / 100));
       let finalArmour = baseArmour;
       let finalEvasion = baseEvasion;
       if (keystoneNames.has('Iron Reflexes')) {
@@ -291,32 +415,62 @@
         finalEvasion = 0;
       }
 
-      const activeCount = ((skillsConfig && skillsConfig.active) || []).length;
+      const activeSkills = (skillsConfig && skillsConfig.active) || [];
+      const activeCount = activeSkills.length;
       const avgSupportLinks = activeCount > 0
-        ? (skillsConfig.active.reduce((acc, s) => acc + (s.supports ? s.supports.length : 0), 0) / activeCount)
+        ? (activeSkills.reduce((acc, s) => acc + (s.supports ? s.supports.length : 0), 0) / activeCount)
         : 3;
+      const mainSkill = activeSkills[0] || {};
+      const gemLvlFactor = 1 + (Math.max(1, Number(mainSkill.level || 20)) - 1) * 0.045;
+      const gemQualFactor = 1 + (Number(mainSkill.quality || 20)) * 0.008;
 
-      const ptCount = Math.max(0, (allocatedNodeIds || []).length - 1);
-      const stageMultiplier = 1 + ptCount * 0.048;
+      const ptCount = Math.max(0, mainAndSet.size - 1);
+      const stageMultiplier = 1 + ptCount * 0.045;
       const linkMultiplier = 1 + avgSupportLinks * 0.28;
       const critFactor = keystoneNames.has('Resolute Technique')
         ? 1.15
         : 1 + (Math.min(85, totals.critChance) / 100) * 0.9;
-      const estDps = Math.round(1650 * (totals.dpsPct / 100) * stageMultiplier * linkMultiplier * critFactor);
+      const estDps = Math.round(1150 * (totals.dpsPct / 100) * stageMultiplier * linkMultiplier * critFactor * gemLvlFactor * gemQualFactor);
+
+      // Resistances & EHP calculation
+      const fireEff = Math.min(totals.maxFireRes, totals.fireRes);
+      const coldEff = Math.min(totals.maxColdRes, totals.coldRes);
+      const lightEff = Math.min(totals.maxLightRes, totals.lightRes);
+      const chaosEff = keystoneNames.has('Chaos Inoculation') ? 100 : Math.min(totals.maxChaosRes, totals.chaosRes);
+
+      const physMit = Math.min(0.75, finalArmour / (finalArmour + 6500));
+      const evaChance = Math.min(0.75, finalEvasion / (finalEvasion + 5200));
+      const blockFactor = 1 / (1 - Math.min(0.65, totals.blockChance / 100) * 0.7);
+      const rawPool = finalLife + finalEs + (keystoneNames.has('Mind Over Matter') ? finalMana : 0);
+      const avgEleMit = Math.max(0.25, 1 - ((fireEff + coldEff + lightEff) / 3) / 100);
+      const ehp = Math.round((rawPool / Math.max(0.2, avgEleMit * (1 - physMit * 0.45))) * (1 + evaChance * 0.5) * blockFactor);
 
       return {
         str: totals.str,
         dex: totals.dex,
         int: totals.int,
-        life: Math.round(totals.life * 2.2),
-        mana: Math.round(totals.mana * 1.5),
-        es: Math.round(totals.es * 2.6),
+        life: Math.round(finalLife * 1.45),
+        mana: Math.round(finalMana * 1.35),
+        es: Math.round(finalEs * 1.55),
         spiritMax: totals.spiritMax,
         spiritUsed: totals.spiritUsed,
         armour: finalArmour,
         evasion: finalEvasion,
         critChance: keystoneNames.has('Resolute Technique') ? 0 : Math.min(95, totals.critChance),
         estDps,
+        ehp,
+        fireRes: Math.round(totals.fireRes),
+        coldRes: Math.round(totals.coldRes),
+        lightRes: Math.round(totals.lightRes),
+        chaosRes: Math.round(totals.chaosRes),
+        fireEff: Math.round(fireEff),
+        coldEff: Math.round(coldEff),
+        lightEff: Math.round(lightEff),
+        chaosEff: Math.round(chaosEff),
+        maxFireRes: totals.maxFireRes,
+        physMitPct: Math.round(physMit * 100),
+        evaPct: Math.round(evaChance * 100),
+        blockChance: Math.min(75, Math.round(totals.blockChance)),
         keystones: totals.keystones
       };
     }

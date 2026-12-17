@@ -53,6 +53,7 @@
     const asc = getAscendancyById(cls, firstBuild.ascendancyId);
     return {
       activeTab: 'classes',
+      lang: 'ru',
       selectedClassFilter: 'all',
       selectedTagFilter: 'all',
       mode: 'curated', // 'curated' | 'custom'
@@ -63,6 +64,12 @@
       classId: cls.id,
       ascendancyId: asc.id,
       allocatedNodes: deepClone(firstBuild.stages.endgame.nodes).map(String),
+      weaponSetMode: 'main', // 'main' | 'set1' | 'set2'
+      weaponSet1Nodes: [],
+      weaponSet2Nodes: [],
+      jewels: {},
+      gearTier: 'endgame',
+      gearStats: window.POE2.TreeUtils.getDefaultGearProfile(cls, 'endgame'),
       allocatedAscNodes: getBuildAscAllocation(cls, asc, firstBuild),
       ascendancyOrder: deepClone(firstBuild.ascendancyOrder),
       skills: deepClone(firstBuild.skills),
@@ -122,7 +129,15 @@
         asc,
         state.allocatedAscNodes,
         state.skills,
-        state.stage
+        state.stage,
+        {
+          weaponSetMode: state.weaponSetMode,
+          weaponSet1Nodes: state.weaponSet1Nodes,
+          weaponSet2Nodes: state.weaponSet2Nodes,
+          jewels: state.jewels,
+          gearTier: state.gearTier,
+          gearStats: state.gearStats
+        }
       );
     },
 
@@ -172,6 +187,12 @@
       state.ascendancyId = asc.id;
       state.stagesSnapshot = deepClone(b.stages);
       state.allocatedNodes = deepClone(b.stages.endgame.nodes).map(String);
+      state.weaponSetMode = 'main';
+      state.weaponSet1Nodes = [];
+      state.weaponSet2Nodes = [];
+      state.jewels = {};
+      state.gearTier = 'endgame';
+      state.gearStats = window.POE2.TreeUtils.getDefaultGearProfile(cls, 'endgame');
       state.ascendancyOrder = deepClone(b.ascendancyOrder || []);
       state.allocatedAscNodes = getBuildAscAllocation(cls, asc, b);
       state.skills = deepClone(b.skills);
@@ -190,10 +211,46 @@
       if (!['acts', 'cruel', 'endgame'].includes(stageKey)) return;
       state.stage = stageKey;
       state.treeOptions.tourIndex = 0;
+      const tierMap = { acts: 'budget', cruel: 'mid', endgame: 'endgame' };
+      state.gearTier = tierMap[stageKey];
+      state.gearStats = window.POE2.TreeUtils.getDefaultGearProfile(this.getCurrentClass(), state.gearTier);
       if (state.mode === 'curated' && state.stagesSnapshot[stageKey]) {
-        state.allocatedNodes = deepClone(state.stagesSnapshot[stageKey].nodes);
+        state.allocatedNodes = deepClone(state.stagesSnapshot[stageKey].nodes).map(String);
       }
       notify('stageChanged');
+    },
+
+    toggleLang() {
+      state.lang = state.lang === 'ru' ? 'en' : 'ru';
+      notify('langChanged');
+    },
+
+    setWeaponSetMode(mode) {
+      if (['main', 'set1', 'set2'].includes(mode)) {
+        state.weaponSetMode = mode;
+        notify('treeChanged');
+      }
+    },
+
+    setJewel(socketId, jewelId) {
+      const sid = String(socketId);
+      this.ensureCustomMode();
+      if (!jewelId) delete state.jewels[sid];
+      else state.jewels[sid] = jewelId;
+      notify('treeChanged');
+    },
+
+    setGearTier(tier) {
+      if (!['budget', 'mid', 'endgame'].includes(tier)) return;
+      state.gearTier = tier;
+      state.gearStats = window.POE2.TreeUtils.getDefaultGearProfile(this.getCurrentClass(), tier);
+      notify('gearChanged');
+    },
+
+    updateGearStat(key, value) {
+      this.ensureCustomMode();
+      state.gearStats[key] = Number(value) || 0;
+      notify('gearChanged');
     },
 
     cloneToCustom(newTitle) {
@@ -265,11 +322,49 @@
       if (sid === originId) return; // origin is locked
 
       this.ensureCustomMode();
-      const set = new Set(state.allocatedNodes.map(String));
+      const wsMode = state.weaponSetMode;
 
+      if (wsMode === 'set1' || wsMode === 'set2') {
+        const wsKey = wsMode === 'set1' ? 'weaponSet1Nodes' : 'weaponSet2Nodes';
+        const mainSet = new Set(state.allocatedNodes.map(String));
+        if (mainSet.has(sid)) {
+          window.POE2.showToast('Этот узел уже выделен как основной.');
+          return;
+        }
+        const wsSet = new Set((state[wsKey] || []).map(String));
+        const combined = new Set([...mainSet, ...wsSet]);
+
+        if (wsSet.has(sid)) {
+          wsSet.delete(sid);
+          const prunedCombined = new Set(window.POE2.TreeUtils.pruneDisconnected([...mainSet, ...wsSet], originId, 'main'));
+          state[wsKey] = Array.from(wsSet).filter((id) => prunedCombined.has(id));
+        } else {
+          const path = window.POE2.TreeUtils.findShortestPath(originId, sid, combined, 'main');
+          if (path.length > 0) {
+            if (wsSet.size + path.length > 24) {
+              window.POE2.showToast('Лимит очков для набора оружия: 24.');
+              return;
+            }
+            path.forEach((id) => {
+              if (!mainSet.has(id)) wsSet.add(String(id));
+            });
+            state[wsKey] = Array.from(wsSet);
+          }
+        }
+        notify('treeChanged');
+        return;
+      }
+
+      const set = new Set(state.allocatedNodes.map(String));
       if (set.has(sid)) {
         set.delete(sid);
         state.allocatedNodes = window.POE2.TreeUtils.pruneDisconnected(Array.from(set), originId, 'main');
+        // Prune weapon sets if disconnected
+        const mainNow = new Set(state.allocatedNodes);
+        const p1 = new Set(window.POE2.TreeUtils.pruneDisconnected([...mainNow, ...state.weaponSet1Nodes], originId, 'main'));
+        state.weaponSet1Nodes = state.weaponSet1Nodes.filter((id) => p1.has(id) && !mainNow.has(id));
+        const p2 = new Set(window.POE2.TreeUtils.pruneDisconnected([...mainNow, ...state.weaponSet2Nodes], originId, 'main'));
+        state.weaponSet2Nodes = state.weaponSet2Nodes.filter((id) => p2.has(id) && !mainNow.has(id));
       } else {
         const path = window.POE2.TreeUtils.findShortestPath(originId, sid, set, 'main');
         if (path.length > 0) {
@@ -318,7 +413,10 @@
     resetTreeToOrigin() {
       const cls = this.getCurrentClass();
       this.ensureCustomMode();
-      state.allocatedNodes = [cls.startNodeId];
+      state.allocatedNodes = [String(cls.startNodeId)];
+      state.weaponSet1Nodes = [];
+      state.weaponSet2Nodes = [];
+      state.jewels = {};
       notify('treeChanged');
     },
 
@@ -334,11 +432,19 @@
     setActiveGem(index, gemId) {
       this.ensureCustomMode();
       if (index === -1) {
-        state.skills.active.push({ gemId, role: 'Доп. умение', weaponSet: 'I', supports: [] });
+        state.skills.active.push({ gemId, role: 'Доп. умение', weaponSet: 'I', level: 20, quality: 20, supports: [] });
       } else if (state.skills.active[index]) {
         state.skills.active[index].gemId = gemId;
       }
       notify('skillsChanged');
+    },
+
+    updateActiveSkillMeta(index, patch) {
+      this.ensureCustomMode();
+      if (state.skills.active[index]) {
+        Object.assign(state.skills.active[index], patch);
+        notify('skillsChanged');
+      }
     },
 
     removeActiveSkill(index) {
@@ -461,6 +567,11 @@
         sourceBuildId: state.sourceBuildId,
         stage: state.stage,
         allocatedNodes: state.allocatedNodes,
+        weaponSet1Nodes: state.weaponSet1Nodes,
+        weaponSet2Nodes: state.weaponSet2Nodes,
+        jewels: state.jewels,
+        gearTier: state.gearTier,
+        gearStats: state.gearStats,
         allocatedAscNodes: state.allocatedAscNodes,
         skills: state.skills
       };
@@ -483,16 +594,49 @@
       state.classId = cls.id;
       state.ascendancyId = asc.id;
       state.stage = rawObj.stage || 'endgame';
-      const validNodes = (rawObj.allocatedNodes || [cls.startNodeId]).filter((id) => window.POE2.PASSIVE_TREE.nodeMap[id]);
-      state.allocatedNodes = window.POE2.TreeUtils.pruneDisconnected(validNodes, cls.startNodeId);
-      state.allocatedAscNodes = Array.isArray(rawObj.allocatedAscNodes) ? rawObj.allocatedAscNodes : [`${asc.id}_start`];
+      const validNodes = (rawObj.allocatedNodes || [cls.startNodeId]).map(String).filter((id) => window.POE2.PASSIVE_TREE.nodeMap[id]);
+      state.allocatedNodes = window.POE2.TreeUtils.pruneDisconnected(validNodes, cls.startNodeId, 'main');
+      state.weaponSet1Nodes = Array.isArray(rawObj.weaponSet1Nodes) ? rawObj.weaponSet1Nodes.map(String) : [];
+      state.weaponSet2Nodes = Array.isArray(rawObj.weaponSet2Nodes) ? rawObj.weaponSet2Nodes.map(String) : [];
+      state.jewels = rawObj.jewels && typeof rawObj.jewels === 'object' ? deepClone(rawObj.jewels) : {};
+      state.gearTier = rawObj.gearTier || 'endgame';
+      state.gearStats = rawObj.gearStats ? deepClone(rawObj.gearStats) : window.POE2.TreeUtils.getDefaultGearProfile(cls, state.gearTier);
+      state.allocatedAscNodes = Array.isArray(rawObj.allocatedAscNodes) ? rawObj.allocatedAscNodes.map(String) : [getRealAscStartId(cls, asc)];
       if (rawObj.skills && Array.isArray(rawObj.skills.active)) {
         state.skills = deepClone(rawObj.skills);
+      } else {
+        state.skills = deepClone(baseBuild.skills);
       }
       state.stagesSnapshot = deepClone(baseBuild.stages);
       state.gear = deepClone(baseBuild.gear);
       state.rotation = deepClone(baseBuild.rotation);
       notify('buildLoaded');
+    },
+
+    importPoB2State(parsed) {
+      this.importBuildPayload({
+        title: parsed.title,
+        classId: parsed.classId,
+        ascendancyId: parsed.ascendancyId,
+        allocatedNodes: parsed.allocatedNodes,
+        allocatedAscNodes: parsed.allocatedAscNodes,
+        skills: parsed.skills
+      });
+    },
+
+    async loadFromShareHash() {
+      if (!window.location.hash || !window.location.hash.startsWith('#build=')) return false;
+      try {
+        const obj = await window.POE2.ShareCodec.decodeShareHash(window.location.hash);
+        if (obj && obj.classId) {
+          this.importBuildPayload(obj);
+          window.POE2.showToast(`Билд «${obj.title || 'По ссылке'}» загружен!`);
+          return true;
+        }
+      } catch (err) {
+        console.warn('Share hash decode error:', err);
+      }
+      return false;
     }
   };
 

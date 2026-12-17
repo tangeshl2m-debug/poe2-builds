@@ -9,11 +9,38 @@
       .replace(/"/g, '&quot;');
   }
 
+  let skillsImgDimensions = { w: 0, h: 0 };
+  (function preloadDim() {
+    const im = new Image();
+    im.onload = () => {
+      skillsImgDimensions = { w: im.naturalWidth, h: im.naturalHeight };
+    };
+    im.src = 'assets/tree/skills.webp';
+  })();
+
+  function renderGemIcon(gem) {
+    const sprites = window.POE2.PASSIVE_TREE?.sprites?.skills || {};
+    const sp = gem && gem.icon ? sprites[gem.icon] : null;
+    if (!sp || !skillsImgDimensions.w) {
+      return `<span class="gem-orb gem-orb--${gem ? gem.attr : 'int'}"></span>`;
+    }
+    const [sx, sy, sw, sh] = sp;
+    const size = 28;
+    const scaleX = size / sw;
+    const scaleY = size / sh;
+    const bgW = Math.round(skillsImgDimensions.w * scaleX);
+    const bgH = Math.round(skillsImgDimensions.h * scaleY);
+    const posX = -Math.round(sx * scaleX);
+    const posY = -Math.round(sy * scaleY);
+    const borderCol = gem.attr === 'str' ? '#d9534f' : gem.attr === 'dex' ? '#4da66b' : '#4a8fd4';
+    return `<span class="gem-sprite-icon" style="width:${size}px;height:${size}px;border-color:${borderCol};background-image:url('assets/tree/skills.webp');background-size:${bgW}px ${bgH}px;background-position:${posX}px ${posY}px;"></span>`;
+  }
+
   function renderGemButton(gem, attrs) {
     if (!gem) return '';
     return `
       <button type="button" class="gem-node ${attrs.isMain ? 'gem-node--active' : ''}" ${attrs.dataAttrs || ''} title="${escapeHtml(gem.desc)}">
-        <span class="gem-orb gem-orb--${gem.attr}"></span>
+        ${renderGemIcon(gem)}
         <span class="gem-node__text">
           <span class="gem-node__ru">${escapeHtml(gem.nameRu)}</span>
           <span class="gem-node__en">${escapeHtml(gem.nameEn)}${gem.spiritCost ? ` · ${gem.spiritCost} Духа` : ''}</span>
@@ -28,13 +55,24 @@
       const state = store.getState();
       const stats = store.getComputedStats();
       const lookup = window.POE2.GemLookup;
+      const gemUtils = window.POE2.GemUtils;
 
       const spiritPct = Math.min(100, Math.round((stats.spiritUsed / Math.max(1, stats.spiritMax)) * 100));
       const spiritOver = stats.spiritUsed > stats.spiritMax;
 
+      const attrLabel = { str: 'Сила', dex: 'Ловк.', int: 'Инт.' };
+
       const activeHtml = state.skills.active.map((slot, idx) => {
         const mainGem = lookup[slot.gemId];
         const supports = slot.supports || [];
+        const lv = slot.level || 20;
+        const qual = slot.quality !== undefined ? slot.quality : 20;
+
+        const reqVal = gemUtils ? gemUtils.getRequiredAttr(lv) : 151;
+        const charAttrVal = mainGem ? stats[mainGem.attr] : 999;
+        const reqMet = charAttrVal >= reqVal;
+        const manaCost = gemUtils && mainGem ? gemUtils.getManaCost(mainGem, lv, supports) : 0;
+
         const supportNodes = [];
         for (let i = 0; i < 5; i++) {
           const supId = supports[i];
@@ -54,7 +92,7 @@
               <div class="gem-socket-wrap">
                 <span class="gem-link-bar"></span>
                 <button type="button" class="gem-node gem-node--empty" data-pick-support="active" data-skill-idx="${idx}" data-sup-idx="${i}">
-                  <span>+ Камень поддержки</span>
+                  <span>+ Поддержка</span>
                 </button>
               </div>
             `);
@@ -67,9 +105,21 @@
               <div class="skill-link-row__title">
                 <span class="tag-chip" style="color:var(--gold-bright);border-color:var(--gold-dim);">${escapeHtml(slot.role || 'Умение')}</span>
                 <span class="tag-chip">Оружие: ${escapeHtml(slot.weaponSet || 'I')}</span>
+                ${mainGem ? `<span class="tag-chip" style="color:${reqMet ? '#6cd495' : '#ff8a8a'};border-color:${reqMet ? 'rgba(77,166,107,0.4)' : 'rgba(217,75,75,0.45)'};">
+                  ${attrLabel[mainGem.attr] || 'Атр.'}: ${reqVal} ${reqMet ? '✓' : '⚠'}
+                </span>` : ''}
+                <span class="tag-chip" style="color:var(--mana);">Цена: ${manaCost} маны</span>
                 ${mainGem && mainGem.tags ? mainGem.tags.map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('') : ''}
               </div>
-              <button type="button" class="btn btn--sm btn--danger-ghost" data-remove-active="${idx}">Удалить</button>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <label class="text-muted" style="font-size:11.5px;">Ур.
+                  <input type="number" min="1" max="20" value="${lv}" class="gem-mini-input" data-skill-lv="${idx}" />
+                </label>
+                <label class="text-muted" style="font-size:11.5px;">Кач.%
+                  <input type="number" min="0" max="20" value="${qual}" class="gem-mini-input" data-skill-qual="${idx}" />
+                </label>
+                <button type="button" class="btn btn--sm btn--danger-ghost" data-remove-active="${idx}">Удалить</button>
+              </div>
             </div>
             <div class="gem-sockets-chain">
               ${renderGemButton(mainGem, {
@@ -105,7 +155,7 @@
               <div class="gem-socket-wrap">
                 <span class="gem-link-bar"></span>
                 <button type="button" class="gem-node gem-node--empty" data-pick-support="spirit" data-skill-idx="${idx}" data-sup-idx="${i}">
-                  <span>+ Поддержка духа</span>
+                  <span>+ Поддержка</span>
                 </button>
               </div>
             `);
@@ -135,7 +185,7 @@
         <div class="view-header">
           <div>
             <h1>Распределение скилов и связки камней</h1>
-            <p>Нажмите на любой камень умения или поддержки, чтобы заменить его в билде, или добавьте новые связки. В Path of Exile 2 гнезда находятся прямо внутри самих камней умений (до 5 камней поддержки).</p>
+            <p>Оригинальные иконки PoE 2, настройка уровня (1–20) и качества (0–20%), проверка требований к атрибутам, расчёт стоимости маны и резервации Духа.</p>
           </div>
           <div style="display:flex;gap:8px;">
             <button type="button" id="btn-add-active-skill" class="btn btn--primary">+ Добавить скил</button>
@@ -149,7 +199,7 @@
             <strong class="tabular" style="font-size:18px;color:${spiritOver ? '#ff7c7c' : 'var(--spirit)'};">
               ${stats.spiritUsed} / ${stats.spiritMax} Духа
             </strong>
-            ${spiritOver ? '<div style="font-size:12px;color:#ff8a8a;">Превышен лимит Духа! Доберите Дух на скипетре, амулете или броне.</div>' : ''}
+            ${spiritOver ? '<div style="font-size:12px;color:#ff8a8a;">Превышен лимит Духа! Доберите Дух на экипировке или самоцветом Against the Darkness.</div>' : ''}
           </div>
           <div class="spirit-banner__meter">
             <div class="meter-track" style="height:10px;">
@@ -208,17 +258,30 @@
 
       container.querySelectorAll('[data-pick-active]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const idx = Number(btn.getAttribute('data-pick-active'));
-          this.openGemPicker('active', idx, null);
+          this.openGemPicker('active', Number(btn.getAttribute('data-pick-active')), null);
         });
       });
 
       container.querySelectorAll('[data-pick-support]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const cat = btn.getAttribute('data-pick-support');
-          const skillIdx = Number(btn.getAttribute('data-skill-idx'));
-          const supIdx = Number(btn.getAttribute('data-sup-idx'));
-          this.openGemPicker('support', skillIdx, { cat, supIdx });
+          this.openGemPicker('support', Number(btn.getAttribute('data-skill-idx')), {
+            cat: btn.getAttribute('data-pick-support'),
+            supIdx: Number(btn.getAttribute('data-sup-idx'))
+          });
+        });
+      });
+
+      container.querySelectorAll('[data-skill-lv]').forEach((inp) => {
+        inp.addEventListener('change', (e) => {
+          const v = Math.max(1, Math.min(20, Number(e.target.value) || 20));
+          store.updateActiveSkillMeta(Number(inp.getAttribute('data-skill-lv')), { level: v });
+        });
+      });
+
+      container.querySelectorAll('[data-skill-qual]').forEach((inp) => {
+        inp.addEventListener('change', (e) => {
+          const v = Math.max(0, Math.min(20, Number(e.target.value) || 0));
+          store.updateActiveSkillMeta(Number(inp.getAttribute('data-skill-qual')), { quality: v });
         });
       });
 
@@ -266,11 +329,13 @@
           );
           grid.innerHTML = filtered.map((g) => `
             <button type="button" class="gem-pick-item" data-gem-id="${g.id}">
-              <div style="display:flex;align-items:center;gap:7px;">
-                <span class="gem-orb gem-orb--${g.attr}"></span>
-                <strong style="font-size:13px;">${escapeHtml(g.nameRu)}</strong>
+              <div style="display:flex;align-items:center;gap:8px;">
+                ${renderGemIcon(g)}
+                <div>
+                  <strong style="font-size:13px;">${escapeHtml(g.nameRu)}</strong>
+                  <div style="font-size:11px;color:var(--muted-ash);">${escapeHtml(g.nameEn)}${g.spiritCost ? ` · ${g.spiritCost} Духа` : ''}</div>
+                </div>
               </div>
-              <div style="font-size:11px;color:var(--muted-ash);">${escapeHtml(g.nameEn)}${g.spiritCost ? ` · ${g.spiritCost} Духа` : ''}</div>
               <div style="font-size:11.5px;color:var(--parchment-ink);opacity:0.88;">${escapeHtml(g.desc)}</div>
             </button>
           `).join('');

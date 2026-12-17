@@ -112,7 +112,16 @@
     document.getElementById('stat-mana').textContent = stats.mana.toLocaleString('ru-RU');
     document.getElementById('stat-def').textContent = `${stats.armour.toLocaleString('ru-RU')} / ${stats.evasion.toLocaleString('ru-RU')}`;
     document.getElementById('stat-crit').textContent = `+${stats.critChance}%`;
+    const resEl = document.getElementById('stat-res');
+    if (resEl) resEl.textContent = `${stats.fireEff}/${stats.coldEff}/${stats.lightEff}/${stats.chaosEff}`;
+    const ehpEl = document.getElementById('stat-ehp');
+    if (ehpEl) ehpEl.textContent = stats.ehp.toLocaleString('ru-RU');
     document.getElementById('stat-dps').textContent = stats.estDps.toLocaleString('ru-RU');
+
+    const langBtn = document.getElementById('btn-toggle-lang');
+    if (langBtn) {
+      langBtn.textContent = state.lang === 'ru' ? 'Язык: RU' : 'Lang: EN';
+    }
 
     const ksBox = document.getElementById('stat-keystones-list');
     if (ksBox) {
@@ -177,49 +186,257 @@
     });
   }
 
+  async function copyShareUrlToClipboard(quietToast) {
+    const store = window.POE2.Store;
+    const hash = await window.POE2.ShareCodec.encodeShareHash(store.exportBuildPayload());
+    const url = `${window.location.origin}${window.location.pathname}#build=${hash}`;
+    window.history.replaceState(null, '', `#build=${hash}`);
+    if (!quietToast) {
+      try {
+        await navigator.clipboard.writeText(url);
+        window.POE2.showToast('Короткая ссылка на билд скопирована в буфер обмена!');
+      } catch {
+        window.POE2.showToast('Ссылка обновлена в адресной строке браузера.');
+      }
+    }
+    return url;
+  }
+
+  function computeBuildSummaryForCompare(entry) {
+    const cls = window.POE2.CLASSES.find((c) => c.id === entry.classId) || window.POE2.CLASSES[0];
+    const asc = cls.ascendancies.find((a) => a.id === entry.ascendancyId) || cls.ascendancies[0];
+    const nodes = entry.stages ? entry.stages.endgame.nodes : (entry.allocatedNodes || []);
+    const ascNodes = entry.ascAllocated || entry.allocatedAscNodes || [];
+    const stats = window.POE2.TreeUtils.computeBuildStats(
+      cls,
+      nodes,
+      asc,
+      ascNodes,
+      entry.skills,
+      'endgame',
+      { jewels: entry.jewels || {}, gearTier: 'endgame', gearStats: entry.gearStats }
+    );
+    const mainGem = entry.skills?.active?.[0] && window.POE2.GemLookup[entry.skills.active[0].gemId];
+    return {
+      title: entry.title,
+      classLabel: `${cls.nameRu} (${asc.nameRu})`,
+      points: Math.max(0, nodes.length - 1),
+      mainSkill: mainGem ? mainGem.nameRu : '—',
+      stats
+    };
+  }
+
+  function openCompareModal() {
+    const store = window.POE2.Store;
+    const state = store.getState();
+    const allChoices = [
+      { id: '__current__', label: `[Текущий] ${state.title}`, obj: { ...store.exportBuildPayload(), title: state.title } },
+      ...window.POE2.BUILDS.map((b) => ({ id: b.id, label: `${b.title} (${b.tier}-тир)`, obj: b })),
+      ...state.savedBuilds.map((sb) => ({ id: sb.id, label: `[Мой] ${sb.title}`, obj: sb }))
+    ];
+
+    const defaultB = window.POE2.BUILDS.find((b) => b.id !== state.sourceBuildId)?.id || window.POE2.BUILDS[0].id;
+
+    const html = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label class="field-label">Билд A</label>
+          <select id="cmp-select-a" class="select-input">
+            ${allChoices.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Билд B</label>
+          <select id="cmp-select-b" class="select-input">
+            ${allChoices.map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === defaultB ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div id="cmp-result-wrap"></div>
+    `;
+
+    window.POE2.openModal('Сравнение двух билдов', html, (body) => {
+      const selA = body.querySelector('#cmp-select-a');
+      const selB = body.querySelector('#cmp-select-b');
+      const wrap = body.querySelector('#cmp-result-wrap');
+
+      function renderTable() {
+        const itemA = allChoices.find((x) => x.id === selA.value) || allChoices[0];
+        const itemB = allChoices.find((x) => x.id === selB.value) || allChoices[1];
+        const A = computeBuildSummaryForCompare(itemA.obj);
+        const B = computeBuildSummaryForCompare(itemB.obj);
+
+        const rows = [
+          ['Класс и восхождение', A.classLabel, B.classLabel, null],
+          ['Главный скил', A.mainSkill, B.mainSkill, null],
+          ['Пассивных очков', A.points, B.points, A.points - B.points],
+          ['Оценка УВС (DPS)', A.stats.estDps.toLocaleString('ru-RU'), B.stats.estDps.toLocaleString('ru-RU'), A.stats.estDps - B.stats.estDps],
+          ['Эффективное ХП (EHP)', A.stats.ehp.toLocaleString('ru-RU'), B.stats.ehp.toLocaleString('ru-RU'), A.stats.ehp - B.stats.ehp],
+          ['Здоровье / ЭЩ', `${A.stats.life} / ${A.stats.es}`, `${B.stats.life} / ${B.stats.es}`, (A.stats.life + A.stats.es) - (B.stats.life + B.stats.es)],
+          ['Мана', A.stats.mana, B.stats.mana, A.stats.mana - B.stats.mana],
+          ['Дух (Исп. / Макс)', `${A.stats.spiritUsed}/${A.stats.spiritMax}`, `${B.stats.spiritUsed}/${B.stats.spiritMax}`, A.stats.spiritMax - B.stats.spiritMax],
+          ['Шанс крита (бонус)', `+${A.stats.critChance}%`, `+${B.stats.critChance}%`, A.stats.critChance - B.stats.critChance]
+        ];
+
+        wrap.innerHTML = `
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Показатель</th>
+                <th>${escapeHtml(A.title)}</th>
+                <th>${escapeHtml(B.title)}</th>
+                <th>Разница (A − B)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(([lbl, va, vb, diff]) => {
+                let diffHtml = '—';
+                if (typeof diff === 'number') {
+                  const col = diff > 0 ? '#6cd495' : diff < 0 ? '#ff8a8a' : 'var(--muted-ash)';
+                  const sign = diff > 0 ? '+' : '';
+                  diffHtml = `<strong class="tabular" style="color:${col};">${sign}${diff.toLocaleString('ru-RU')}</strong>`;
+                }
+                return `<tr><td>${escapeHtml(lbl)}</td><td class="tabular">${escapeHtml(String(va))}</td><td class="tabular">${escapeHtml(String(vb))}</td><td>${diffHtml}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+
+      renderTable();
+      selA.addEventListener('change', renderTable);
+      selB.addEventListener('change', renderTable);
+    });
+  }
+
   function openExportImportModal() {
     const store = window.POE2.Store;
+    const cls = store.getCurrentClass();
+    const asc = store.getCurrentAscendancy();
     const jsonStr = JSON.stringify(store.exportBuildPayload(), null, 2);
 
     const html = `
-      <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="modal-tabs">
+        <button type="button" class="filter-pill is-active" data-io-tab="pob2">Path of Building 2 (PoB2)</button>
+        <button type="button" class="filter-pill" data-io-tab="link">Ссылка (#build)</button>
+        <button type="button" class="filter-pill" data-io-tab="json">JSON</button>
+      </div>
+
+      <div id="io-panel-pob2" style="display:flex;flex-direction:column;gap:12px;">
         <div>
-          <label class="field-label">Экспорт текущего билда (JSON — скопируйте и сохраните)</label>
-          <textarea id="export-json-area" class="textarea-input" rows="8" readonly style="font-family:monospace;font-size:11.5px;">${escapeHtml(jsonStr)}</textarea>
-          <div style="margin-top:6px;display:flex;gap:8px;">
+          <label class="field-label">Экспорт кода для Path of Building 2</label>
+          <textarea id="export-pob2-area" class="textarea-input" rows="4" readonly style="font-family:monospace;font-size:11.5px;">Генерация кода PoB2...</textarea>
+          <div style="margin-top:6px;">
+            <button type="button" id="btn-copy-pob2" class="btn btn--secondary btn--sm">Копировать код PoB2</button>
+          </div>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--border-iron);width:100%;" />
+        <div>
+          <label class="field-label">Импорт кода из Path of Building 2 (вставьте Base64-строку)</label>
+          <textarea id="import-pob2-area" class="textarea-input" rows="4" placeholder="eNr..." style="font-family:monospace;font-size:11.5px;"></textarea>
+          <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+            <button type="button" id="btn-run-pob2-import" class="btn btn--primary">Импортировать из PoB2</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="io-panel-link" hidden style="display:none;flex-direction:column;gap:10px;">
+        <label class="field-label">Прямая ссылка на текущий билд (можно отправить друзьям)</label>
+        <textarea id="export-link-area" class="textarea-input" rows="4" readonly style="font-family:monospace;font-size:11.5px;">Формирование ссылки...</textarea>
+        <div>
+          <button type="button" id="btn-copy-link-modal" class="btn btn--primary btn--sm">Копировать ссылку</button>
+        </div>
+      </div>
+
+      <div id="io-panel-json" hidden style="display:none;flex-direction:column;gap:12px;">
+        <div>
+          <label class="field-label">Экспорт текущего билда (JSON)</label>
+          <textarea id="export-json-area" class="textarea-input" rows="6" readonly style="font-family:monospace;font-size:11.5px;">${escapeHtml(jsonStr)}</textarea>
+          <div style="margin-top:6px;">
             <button type="button" id="btn-copy-export" class="btn btn--secondary btn--sm">Копировать JSON</button>
           </div>
         </div>
         <hr style="border:none;border-top:1px solid var(--border-iron);width:100%;" />
         <div>
-          <label class="field-label">Импорт билда (вставьте JSON сюда)</label>
-          <textarea id="import-json-area" class="textarea-input" rows="6" placeholder='{"format":"exile-forge-poe2-v1", ...}' style="font-family:monospace;font-size:11.5px;"></textarea>
+          <label class="field-label">Импорт JSON билда</label>
+          <textarea id="import-json-area" class="textarea-input" rows="5" placeholder='{"format":"exile-forge-poe2-v1", ...}' style="font-family:monospace;font-size:11.5px;"></textarea>
           <div style="margin-top:8px;display:flex;justify-content:flex-end;">
-            <button type="button" id="btn-run-import" class="btn btn--primary">Импортировать билд</button>
+            <button type="button" id="btn-run-import" class="btn btn--primary">Импортировать JSON</button>
           </div>
         </div>
       </div>
     `;
 
-    window.POE2.openModal('Экспорт и импорт билда', html, (body) => {
+    window.POE2.openModal('Поделиться, PoB2 и JSON', html, async (body) => {
+      // Tab switching
+      body.querySelectorAll('[data-io-tab]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          const target = tabBtn.getAttribute('data-io-tab');
+          body.querySelectorAll('[data-io-tab]').forEach((b) => b.classList.toggle('is-active', b === tabBtn));
+          ['pob2', 'link', 'json'].forEach((k) => {
+            const p = body.querySelector(`#io-panel-${k}`);
+            if (p) {
+              p.hidden = k !== target;
+              p.style.display = k === target ? 'flex' : 'none';
+            }
+          });
+        });
+      });
+
+      // Populate Share Link & PoB2 Export asynchronously
+      try {
+        const url = await copyShareUrlToClipboard(true);
+        const linkArea = body.querySelector('#export-link-area');
+        if (linkArea) linkArea.value = url;
+      } catch (e) {
+        console.warn(e);
+      }
+
+      try {
+        const pobCode = await window.POE2.ShareCodec.exportPoB2Code(store.getState(), cls, asc);
+        const pobArea = body.querySelector('#export-pob2-area');
+        if (pobArea) pobArea.value = pobCode;
+      } catch (e) {
+        const pobArea = body.querySelector('#export-pob2-area');
+        if (pobArea) pobArea.value = 'Ошибка генерации: ' + e.message;
+      }
+
+      body.querySelector('#btn-copy-pob2')?.addEventListener('click', async () => {
+        const v = body.querySelector('#export-pob2-area').value;
+        await navigator.clipboard.writeText(v).catch(() => {});
+        window.POE2.showToast('Код Path of Building 2 скопирован!');
+      });
+
+      body.querySelector('#btn-run-pob2-import')?.addEventListener('click', async () => {
+        const raw = body.querySelector('#import-pob2-area').value.trim();
+        if (!raw) return;
+        try {
+          const parsed = await window.POE2.ShareCodec.importPoB2Code(raw);
+          store.importPoB2State(parsed);
+          window.POE2.closeModal();
+          window.POE2.showToast(`Билд из PoB2 импортирован (${parsed.allocatedNodes.length - 1} пасс.)!`);
+        } catch (err) {
+          window.POE2.showToast('Ошибка импорта PoB2: ' + err.message);
+        }
+      });
+
+      body.querySelector('#btn-copy-link-modal')?.addEventListener('click', async () => {
+        const v = body.querySelector('#export-link-area').value;
+        await navigator.clipboard.writeText(v).catch(() => {});
+        window.POE2.showToast('Ссылка скопирована!');
+      });
+
       body.querySelector('#btn-copy-export')?.addEventListener('click', async () => {
         const area = body.querySelector('#export-json-area');
-        try {
-          await navigator.clipboard.writeText(area.value);
-          window.POE2.showToast('JSON билда скопирован в буфер обмена!');
-        } catch {
-          area.select();
-          document.execCommand('copy');
-          window.POE2.showToast('JSON выделен и скопирован.');
-        }
+        await navigator.clipboard.writeText(area.value).catch(() => { area.select(); document.execCommand('copy'); });
+        window.POE2.showToast('JSON билда скопирован!');
       });
 
       body.querySelector('#btn-run-import')?.addEventListener('click', () => {
         const raw = body.querySelector('#import-json-area').value.trim();
         if (!raw) return;
         try {
-          const parsed = JSON.parse(raw);
-          store.importBuildPayload(parsed);
+          store.importBuildPayload(JSON.parse(raw));
           window.POE2.closeModal();
           window.POE2.showToast('Билд успешно импортирован!');
         } catch (err) {
@@ -268,6 +485,13 @@
       window.POE2.showToast(`Билд «${store.getState().title}» сохранён в список «Мои билды».`);
     });
 
+    document.getElementById('btn-toggle-lang')?.addEventListener('click', () => {
+      store.toggleLang();
+    });
+    document.getElementById('btn-share-url')?.addEventListener('click', () => {
+      copyShareUrlToClipboard(false);
+    });
+    document.getElementById('btn-compare-builds')?.addEventListener('click', openCompareModal);
     document.getElementById('btn-export-import')?.addEventListener('click', openExportImportModal);
 
     document.getElementById('btn-reset-build')?.addEventListener('click', () => {
@@ -293,9 +517,12 @@
       renderActiveTabView();
     });
 
-    // Initial Render
+    // Initial Render + check #build= share hash
     renderHeaderAndSidebar();
     renderActiveTabView();
+    if (window.location.hash && window.location.hash.startsWith('#build=')) {
+      store.loadFromShareHash();
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);

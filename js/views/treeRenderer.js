@@ -5,7 +5,9 @@
     acts: '#e8c468',
     cruel: '#d98236',
     endgame: '#d94b4b',
-    custom: '#4ec9a0'
+    custom: '#4ec9a0',
+    set1: '#4fa8ff',
+    set2: '#c46bff'
   };
 
   // Shared Sprite Atlas Cache
@@ -53,7 +55,6 @@
     return atlasCache.classBgs[bgFile];
   }
 
-  // Camera state in world coordinates (~ -15000..15000)
   const cam = {
     x: 0,
     y: 0,
@@ -61,7 +62,6 @@
     initializedForBuild: null
   };
 
-  // Interaction transient state
   let hoveredNodeId = null;
   let hoveredPathIds = new Set();
   let tooltipEl = null;
@@ -103,9 +103,13 @@
     return `<div style="width:${size}px;height:${size}px;border-radius:50%;border:1.5px solid #c8a25a;flex-shrink:0;background-image:url('assets/tree/skills.webp');background-size:${bgW}px ${bgH}px;background-position:${posX}px ${posY}px;background-repeat:no-repeat;"></div>`;
   }
 
-  function showTooltip(node, evt, stageLabel, classRealName, pathCost, isAlloc) {
+  function showTooltip(node, evt, stageLabel, classRealName, pathCost, isAlloc, state) {
     const tip = ensureTooltip();
     const resolved = window.POE2.TreeUtils.resolveNodeDisplay(node, classRealName);
+    const loc = window.POE2.I18n
+      ? window.POE2.I18n.getNodeText(node, classRealName, state.lang)
+      : { name: resolved.name, subName: '', stats: resolved.stats, flavour: node.f || '' };
+
     const typeNames = {
       0: 'Малое умение',
       1: 'Значимое умение (Notable)',
@@ -117,19 +121,30 @@
       7: 'Значимое умение Восхождения'
     };
 
+    const socketedJewelId = node.t === 3 ? (state.jewels || {})[node.id] : null;
+    const socketedJewel = socketedJewelId ? window.POE2.JewelLookup[socketedJewelId] : null;
+
     const iconHtml = makeIconCropHtml(resolved.icon);
-    const statsHtml = (resolved.stats || [])
+    const statsHtml = (loc.stats || [])
       .map((line) => `<div>• ${escapeHtml(line)}</div>`)
       .join('');
-    const flavourHtml = node.f
-      ? `<div style="margin-top:6px;font-style:italic;color:#c8a25a;font-size:11px;">${escapeHtml(node.f)}</div>`
+    const jewelHtml = socketedJewel
+      ? `<div style="margin-top:6px;padding:6px 8px;background:rgba(200,162,90,0.1);border:1px solid ${socketedJewel.color};border-radius:4px;">
+          <strong style="color:${socketedJewel.color};">💎 ${escapeHtml(socketedJewel.nameRu)}</strong>
+          ${socketedJewel.stats.map((s) => `<div style="font-size:11px;color:#e6dcc8;">• ${escapeHtml(s)}</div>`).join('')}
+         </div>`
+      : '';
+    const flavourHtml = loc.flavour
+      ? `<div style="margin-top:6px;font-style:italic;color:#c8a25a;font-size:11px;">${escapeHtml(loc.flavour)}</div>`
       : '';
 
     let hintText = '';
     if (node.t === 4 || node.t === 5) {
       hintText = 'Начальная точка дерева';
+    } else if (node.t === 3 && isAlloc) {
+      hintText = 'Клик: вставить или сменить Самоцвет';
     } else if (isAlloc) {
-      hintText = 'Клик: убрать узел (и отрезанные ветки)';
+      hintText = 'Клик: убрать узел';
     } else if (pathCost > 0) {
       hintText = `Клик: проложить путь (+${pathCost} очк.)`;
     } else {
@@ -141,10 +156,12 @@
         ${iconHtml}
         <div>
           <div class="tree-tooltip__type">${escapeHtml(node.a ? `${node.a} · ${typeNames[node.t]}` : typeNames[node.t])}${stageLabel ? ' · ' + escapeHtml(stageLabel) : ''}</div>
-          <div class="tree-tooltip__name">${escapeHtml(resolved.name || 'Узел')}</div>
+          <div class="tree-tooltip__name">${escapeHtml(loc.name || 'Узел')}</div>
+          ${loc.subName ? `<div class="tree-tooltip__en">${escapeHtml(loc.subName)}</div>` : ''}
         </div>
       </div>
-      ${statsHtml ? `<div class="tree-tooltip__mods">${statsHtml}</div>` : '<div class="text-muted">Узел соединения</div>'}
+      ${statsHtml ? `<div class="tree-tooltip__mods">${statsHtml}</div>` : (!socketedJewel ? '<div class="text-muted">Узел соединения</div>' : '')}
+      ${jewelHtml}
       ${flavourHtml}
       <div class="tree-tooltip__hint">${escapeHtml(hintText)}</div>
     `;
@@ -170,6 +187,8 @@
     if (snap.endgame && snap.endgame.nodes) snap.endgame.nodes.forEach((id) => { map[String(id)] = 'endgame'; });
     if (snap.cruel && snap.cruel.nodes) snap.cruel.nodes.forEach((id) => { map[String(id)] = 'cruel'; });
     if (snap.acts && snap.acts.nodes) snap.acts.nodes.forEach((id) => { map[String(id)] = 'acts'; });
+    (state.weaponSet1Nodes || []).forEach((id) => { map[String(id)] = 'set1'; });
+    (state.weaponSet2Nodes || []).forEach((id) => { map[String(id)] = 'set2'; });
     return map;
   }
 
@@ -199,7 +218,6 @@
   }
 
   function getNodeGeometry(node) {
-    // Half-widths in PoE2 world coordinates from GetNodeTargetSize
     switch (node.t) {
       case 0: return { iconR: 37, frameR: 54 };
       case 1: return { iconR: 54, frameR: 80 };
@@ -285,6 +303,51 @@
     ctx.restore();
   }
 
+  function openJewelPickerModal(socketId) {
+    const store = window.POE2.Store;
+    const state = store.getState();
+    const currentJewelId = (state.jewels || {})[String(socketId)];
+    const jewels = window.POE2.JEWELS || [];
+
+    const html = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span class="text-muted">Гнездо #${escapeHtml(socketId)} — выберите Самоцвет. Уникальные самоцветы отображают радиус влияния прямо на древе!</span>
+        ${currentJewelId ? `<button type="button" id="btn-remove-jewel" class="btn btn--sm btn--danger-ghost">Вынуть</button>` : ''}
+      </div>
+      <div class="gem-picker-grid">
+        ${jewels.map((j) => {
+          const isCur = currentJewelId === j.id;
+          return `
+            <button type="button" class="gem-pick-item" data-pick-jewel="${j.id}" style="border-color:${isCur ? j.color : ''};">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <strong style="font-size:13px;color:${j.color};">💎 ${escapeHtml(j.nameRu)}</strong>
+                ${j.radius ? `<span class="tag-chip" style="font-size:10px;">Радиус ${j.radius}</span>` : ''}
+              </div>
+              <div style="font-size:11px;color:var(--muted-ash);">${escapeHtml(j.nameEn)}</div>
+              <div style="font-size:11.5px;color:var(--parchment-ink);margin-top:4px;">
+                ${j.stats.map((s) => `<div>• ${escapeHtml(s)}</div>`).join('')}
+              </div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    window.POE2.openModal('Выбор Самоцвета (Jewel Socket)', html, (body) => {
+      body.querySelectorAll('[data-pick-jewel]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          store.setJewel(socketId, btn.getAttribute('data-pick-jewel'));
+          window.POE2.closeModal();
+          window.POE2.showToast('Самоцвет вставлен в гнездо!');
+        });
+      });
+      body.querySelector('#btn-remove-jewel')?.addEventListener('click', () => {
+        store.setJewel(socketId, null);
+        window.POE2.closeModal();
+      });
+    });
+  }
+
   function renderCanvasScene(canvas) {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -310,7 +373,12 @@
     const visibleAscNames = new Set((clsMeta.ascendancies || []).map((a) => a.name));
     if (visibleAscNames.has('Lich')) visibleAscNames.add('Abyssal Lich');
 
-    const allocMainSet = new Set((state.allocatedNodes || []).map(String));
+    const allocMainAndSets = [
+      ...(state.allocatedNodes || []),
+      ...(state.weaponSet1Nodes || []),
+      ...(state.weaponSet2Nodes || [])
+    ].map(String);
+    const allocMainSet = new Set(allocMainAndSets);
     const allocAscSet = new Set((state.allocatedAscNodes || []).map(String));
     const allocAllSet = new Set([...allocMainSet, ...allocAscSet]);
     const stageMap = getNodeStageMap(state);
@@ -329,7 +397,6 @@
     ctx.fillStyle = '#0b0908';
     ctx.fillRect(0, 0, rect.width, rect.height);
 
-    // Subtle radial ambient behind tree
     const grad = ctx.createRadialGradient(
       rect.width / 2, rect.height / 2, 20,
       rect.width / 2, rect.height / 2, Math.max(rect.width, rect.height) * 0.68
@@ -339,12 +406,10 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, rect.width, rect.height);
 
-    // Enter World Transform
     ctx.translate(rect.width / 2, rect.height / 2);
     ctx.scale(cam.scale, cam.scale);
     ctx.translate(-cam.x, -cam.y);
 
-    // Viewport world culling bounds
     const halfW = (rect.width / 2) / cam.scale + 500;
     const halfH = (rect.height / 2) / cam.scale + 500;
     const minVX = cam.x - halfW;
@@ -352,7 +417,7 @@
     const minVY = cam.y - halfH;
     const maxVY = cam.y + halfH;
 
-    // 2. Center Group Background + Class Background + Ascendancy Wheel Backgrounds
+    // 2. Center Group & Class & Ascendancy Art
     if (groupBgImg && groupBgImg.complete && groupBgImg.naturalWidth) {
       const sp = tree.sprites.groupBg['BGTree'];
       if (sp) {
@@ -366,7 +431,6 @@
 
     if (bgImg && bgImg.complete && bgImg.naturalWidth && cls.bgFile) {
       const spMap = tree.sprites.classBgs[cls.bgFile] || {};
-      // Class0 center art
       const sp0 = spMap[clsMeta.bgImage];
       if (sp0) {
         ctx.save();
@@ -376,7 +440,6 @@
         ctx.drawImage(bgImg, sp0[0], sp0[1], sp0[2], sp0[3], -w / 2, -h / 2, w, h);
         ctx.restore();
       }
-      // Class Ascendancy wheels along outer rim
       (clsMeta.ascendancies || []).forEach((am) => {
         const spA = spMap[am.bgImage];
         if (!spA) return;
@@ -390,6 +453,26 @@
         ctx.restore();
       });
     }
+
+    // 2b. Jewel Radius Circles (behind nodes!)
+    const jewelsMap = state.jewels || {};
+    const jewelLookup = window.POE2.JewelLookup || {};
+    Object.entries(jewelsMap).forEach(([sockId, jewelId]) => {
+      if (!allocMainSet.has(String(sockId))) return;
+      const sock = tree.nodeMap[String(sockId)];
+      const jw = jewelLookup[jewelId];
+      if (!sock || !jw || !jw.radius) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sock.x, sock.y, jw.radius, 0, Math.PI * 2);
+      ctx.fillStyle = `${jw.color}18`;
+      ctx.fill();
+      ctx.strokeStyle = jw.color;
+      ctx.lineWidth = Math.max(12, 2 / cam.scale);
+      ctx.setLineDash([45, 25]);
+      ctx.stroke();
+      ctx.restore();
+    });
 
     // 3. Mastery Cluster Center Artwork (onlyImage nodes, t === 8)
     if (skillsImg && skillsImg.complete && skillsImg.naturalWidth && cam.scale > 0.045) {
@@ -407,7 +490,7 @@
       ctx.restore();
     }
 
-    // 4. Edges Layer (Curved Orbital Arcs + Straight Lines)
+    // 4. Edges Layer
     const edgeOrbMap = {};
     ctx.lineCap = 'round';
     ctx.lineWidth = Math.max(10, 1.4 / cam.scale);
@@ -429,7 +512,7 @@
           (nA.y < minVY && nB.y < minVY) || (nA.y > maxVY && nB.y > maxVY)) continue;
 
       const bothAlloc = allocAllSet.has(idA) && allocAllSet.has(idB);
-      if (bothAlloc) continue; // drawn in glowing pass below
+      if (bothAlloc) continue;
 
       drawEdgeSegment(ctx, nA, nB, orb, tree.orbitRadii);
     }
@@ -440,8 +523,7 @@
       ctx.strokeStyle = '#7de0ff';
       ctx.lineWidth = Math.max(16, 2.5 / cam.scale);
       ctx.setLineDash([28, 18]);
-      const pathArr = Array.from(hoveredPathIds);
-      const allPreview = new Set([...allocAllSet, ...pathArr]);
+      const allPreview = new Set([...allocAllSet, ...hoveredPathIds]);
       for (let i = 0; i < tree.edges.length; i++) {
         const [idA, idB, orb] = tree.edges[i];
         if (allPreview.has(idA) && allPreview.has(idB) && !(allocAllSet.has(idA) && allocAllSet.has(idB))) {
@@ -451,8 +533,8 @@
       ctx.restore();
     }
 
-    // Allocated Directed Route Edges + Optional Flow Arrows
-    const mainDirEdges = computeDirectedRouteEdges(state.allocatedNodes, cls.startNodeId, tree.mainAdjacency);
+    // Allocated Directed Route Edges + Weapon Set Edges
+    const mainDirEdges = computeDirectedRouteEdges(allocMainAndSets, cls.startNodeId, tree.mainAdjacency);
     const ascStartId = clsMeta.ascendancies?.find((a) => a.name === activeAscRealName)?.startNodeId;
     const ascDirEdges = ascStartId
       ? computeDirectedRouteEdges(state.allocatedAscNodes, ascStartId, tree.ascAdjacency)
@@ -494,7 +576,7 @@
       }
     });
 
-    // 5. Passive Nodes Layer (Original Icons + Original Frames)
+    // 5. Passive Nodes Layer
     const iconsReady = skillsImg && skillsImg.complete && skillsImg.naturalWidth;
     const framesReady = frameImg && frameImg.complete && frameImg.naturalWidth;
 
@@ -510,14 +592,17 @@
       const isOrigin = n.id === String(cls.startNodeId);
       const geom = getNodeGeometry(n);
       const resolved = window.POE2.TreeUtils.resolveNodeDisplay(n, cls.realName);
+      const loc = window.POE2.I18n
+        ? window.POE2.I18n.getNodeText(n, cls.realName, state.lang)
+        : { name: resolved.name };
 
       const isMatch = query && (
-        resolved.name.toLowerCase().includes(query) ||
-        resolved.stats.some((s) => s.toLowerCase().includes(query))
+        window.POE2.I18n
+          ? window.POE2.I18n.matchesNodeQuery(n, cls.realName, query)
+          : resolved.name.toLowerCase().includes(query)
       );
       const isActiveTour = activePointer && String(activePointer.nodeId) === n.id;
 
-      // Stage halo for allocated nodes
       if (isAlloc || isOrigin || isMatch || isActiveTour) {
         const st = isOrigin ? 'acts' : (n.a ? 'acts' : (stageMap[n.id] || 'custom'));
         ctx.save();
@@ -529,7 +614,6 @@
         ctx.restore();
       }
 
-      // Draw circular-clipped original icon from skills.webp
       if (iconsReady && resolved.icon && n.t !== 3 && n.t !== 4 && n.t !== 5) {
         const sp = tree.sprites.skills[resolved.icon];
         if (sp) {
@@ -547,7 +631,6 @@
         }
       }
 
-      // Draw original frame overlay from frame.webp
       if (framesReady) {
         const fKey = getFrameKey(n, isAlloc, isHovered);
         const fSp = tree.sprites.frames[fKey];
@@ -563,6 +646,26 @@
         }
       }
 
+      // Draw socketed Jewel Gem diamond inside allocated Jewel Socket
+      if (n.t === 3 && jewelsMap[n.id]) {
+        const jw = jewelLookup[jewelsMap[n.id]];
+        if (jw) {
+          ctx.save();
+          ctx.fillStyle = jw.color;
+          ctx.strokeStyle = '#f5efe2';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(n.x, n.y - 34);
+          ctx.lineTo(n.x + 34, n.y);
+          ctx.lineTo(n.x, n.y + 34);
+          ctx.lineTo(n.x - 34, n.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       if (isOrigin) {
         ctx.save();
         ctx.fillStyle = '#f5efe2';
@@ -572,7 +675,6 @@
         ctx.restore();
       }
 
-      // Keystone & Allocated Notable Labels when zoomed in enough
       if (cam.scale >= 0.082 && (n.t === 2 || (isAlloc && (n.t === 1 || n.t === 7)) || isMatch)) {
         ctx.save();
         const fontSize = Math.round(Math.max(36, 11.5 / cam.scale));
@@ -580,15 +682,15 @@
         ctx.textAlign = 'center';
         const ly = n.y + geom.frameR + fontSize * 1.1;
         ctx.fillStyle = 'rgba(11, 9, 8, 0.82)';
-        const tw = ctx.measureText(resolved.name).width;
+        const tw = ctx.measureText(loc.name).width;
         ctx.fillRect(n.x - tw / 2 - 14, ly - fontSize * 0.85, tw + 28, fontSize * 1.2);
         ctx.fillStyle = isAlloc ? '#f5efe2' : '#b7ab97';
-        ctx.fillText(resolved.name, n.x, ly);
+        ctx.fillText(loc.name, n.x, ly);
         ctx.restore();
       }
     }
 
-    // 6. Numbered Milestone Pointer Callout Badges (screen-consistent scale!)
+    // 6. Numbered Milestone Pointers
     if (state.treeOptions.showPointers && pointers.length > 0) {
       pointers.forEach((p, idx) => {
         const node = tree.nodeMap[String(p.nodeId)];
@@ -601,7 +703,6 @@
         const lx = node.x + ux * offsetWorld;
         const ly = node.y + uy * offsetWorld;
 
-        // Leader dashed line
         ctx.save();
         ctx.strokeStyle = isCurrent ? '#ffffff' : '#e8c468';
         ctx.lineWidth = Math.max(8, 1.8 / cam.scale);
@@ -612,7 +713,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Draw crisp screen-space pill via temporary inverse scale
         ctx.save();
         ctx.translate(lx, ly);
         ctx.scale(1 / cam.scale, 1 / cam.scale);
@@ -633,7 +733,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Number circle
         ctx.fillStyle = '#e8c468';
         ctx.beginPath();
         ctx.arc(rx + 14, 0, 9, 0, Math.PI * 2);
@@ -711,18 +810,20 @@
       const tourIdx = Math.min(Math.max(0, state.treeOptions.tourIndex), Math.max(0, pointers.length - 1));
       const activePointer = pointers[tourIdx] || null;
       const ascMeta = (clsMeta.ascendancies || []).find((a) => a.name === asc.nameEn);
+      const ws1Count = (state.weaponSet1Nodes || []).length;
+      const ws2Count = (state.weaponSet2Nodes || []).length;
 
       container.innerHTML = `
         <div class="tree-workspace">
           <!-- Top Tree HUD -->
           <div class="tree-hud-top">
             <div class="tree-hud-group">
-              <input id="tree-search" type="search" class="tree-search-input" placeholder="Поиск (напр. Giant's Blood, Life)..." value="${escapeHtml(state.treeOptions.searchQuery)}" />
+              <input id="tree-search" type="search" class="tree-search-input" placeholder="Поиск (напр. Giant's Blood, Жизнь)..." value="${escapeHtml(state.treeOptions.searchQuery)}" />
               <button type="button" id="btn-toggle-arrows" class="toggle-chip ${state.treeOptions.showArrows ? 'is-active' : ''}">
-                ➜ Стрелки маршрута
+                ➜ Стрелки
               </button>
               <button type="button" id="btn-toggle-pointers" class="toggle-chip ${state.treeOptions.showPointers ? 'is-active' : ''}">
-                ✦ Указатели этапов
+                ✦ Указатели
               </button>
               <button type="button" id="btn-toggle-asc" class="toggle-chip ${state.treeOptions.showAscDrawer ? 'is-active' : ''}">
                 ♛ Восхождение (${Math.max(0, (state.allocatedAscNodes || []).length - 1)}/8)
@@ -730,11 +831,17 @@
             </div>
 
             <div class="tree-hud-group">
+              <button type="button" class="toggle-chip ${state.weaponSetMode === 'main' ? 'is-active' : ''}" data-ws-mode="main">Общие</button>
+              <button type="button" class="toggle-chip ${state.weaponSetMode === 'set1' ? 'is-active' : ''}" data-ws-mode="set1" style="${state.weaponSetMode === 'set1' ? 'border-color:#4fa8ff;color:#4fa8ff;' : ''}">Оружие I (${ws1Count}/24)</button>
+              <button type="button" class="toggle-chip ${state.weaponSetMode === 'set2' ? 'is-active' : ''}" data-ws-mode="set2" style="${state.weaponSetMode === 'set2' ? 'border-color:#c46bff;color:#c46bff;' : ''}">Оружие II (${ws2Count}/24)</button>
+            </div>
+
+            <div class="tree-hud-group">
               <button type="button" id="btn-zoom-in" class="btn btn--sm" title="Приблизить">+</button>
               <button type="button" id="btn-zoom-out" class="btn btn--sm" title="Отдалить">−</button>
-              <button type="button" id="btn-fit-build" class="btn btn--sm btn--secondary">Вместить билд</button>
-              <button type="button" id="btn-center-class" class="btn btn--sm">Старт класса</button>
-              <button type="button" id="btn-focus-asc" class="btn btn--sm">Колесо Восх.</button>
+              <button type="button" id="btn-fit-build" class="btn btn--sm btn--secondary">Вместить</button>
+              <button type="button" id="btn-center-class" class="btn btn--sm">Старт</button>
+              <button type="button" id="btn-focus-asc" class="btn btn--sm">Колесо</button>
               <button type="button" id="btn-clear-tree" class="btn btn--sm btn--danger-ghost">Очистить</button>
             </div>
           </div>
@@ -757,10 +864,11 @@
               ${(state.ascendancyOrder || []).map((id, i) => {
                 const an = tree.nodeMap[String(id)];
                 if (!an) return '';
+                const loc = window.POE2.I18n ? window.POE2.I18n.getNodeText(an, cls.realName, state.lang) : { name: an.n, stats: an.s };
                 return `
                   <div style="padding:5px 7px;background:var(--bg-input);border:1px solid var(--border-iron);border-radius:4px;cursor:pointer;" data-fly-node="${an.id}">
-                    <div><strong class="text-gold">${i + 1}. ${escapeHtml(an.n)}</strong></div>
-                    <div class="text-muted" style="font-size:11px;">${escapeHtml((an.s || [])[0] || '')}</div>
+                    <div><strong class="text-gold">${i + 1}. ${escapeHtml(loc.name)}</strong></div>
+                    <div class="text-muted" style="font-size:11px;">${escapeHtml((loc.stats || [])[0] || '')}</div>
                   </div>
                 `;
               }).join('') || '<div class="text-muted">Откройте колесо Восхождения на древе и кликайте узлы.</div>'}
@@ -776,7 +884,9 @@
               <span class="legend-item"><i class="legend-dot" style="background:#e8c468;"></i> Акты 1–3</span>
               <span class="legend-item"><i class="legend-dot" style="background:#d98236;"></i> Жестокий</span>
               <span class="legend-item"><i class="legend-dot" style="background:#d94b4b;"></i> Эндгейм</span>
-              <span class="legend-item"><i class="legend-dot" style="background:#4ec9a0;"></i> Свой узел</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#4ec9a0;"></i> Свой</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#4fa8ff;"></i> Оруж. I</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#c46bff;"></i> Оруж. II</span>
             </div>
 
             ${activePointer ? `
@@ -809,9 +919,12 @@
     fitToAllocated(container, doDraw = true) {
       const state = window.POE2.Store.getState();
       const tree = window.POE2.PASSIVE_TREE;
-      const pts = (state.allocatedNodes || [])
-        .map((id) => tree.nodeMap[String(id)])
-        .filter(Boolean);
+      const pts = [
+        ...(state.allocatedNodes || []),
+        ...(state.weaponSet1Nodes || []),
+        ...(state.weaponSet2Nodes || [])
+      ].map((id) => tree.nodeMap[String(id)]).filter(Boolean);
+
       if (pts.length === 0) {
         cam.x = 0; cam.y = 0; cam.scale = 0.06;
         if (doDraw) renderCanvasScene(container.querySelector('#passive-tree-canvas'));
@@ -845,6 +958,8 @@
       renderCanvasScene(canvas);
     },
 
+    openJewelPicker: openJewelPickerModal,
+
     bindInteractions(container, canvas, pointers, activePointer, cls, asc, clsMeta, ascMeta) {
       const store = window.POE2.Store;
       const tree = window.POE2.PASSIVE_TREE;
@@ -857,6 +972,7 @@
       let startCamX = 0;
       let startCamY = 0;
 
+      // Mouse pan & click
       canvas.addEventListener('mousedown', (evt) => {
         if (evt.button !== 0) return;
         dragging = true;
@@ -886,6 +1002,58 @@
         }
       });
 
+      // Mobile Touch Pan & 2-Finger Pinch-to-Zoom
+      let touchMode = null; // 'pan' | 'pinch'
+      let pinchStartDist = 0;
+      let pinchStartScale = cam.scale;
+      let pinchWorldMid = { wx: 0, wy: 0 };
+
+      canvas.addEventListener('touchstart', (evt) => {
+        if (evt.touches.length === 1) {
+          touchMode = 'pan';
+          movedDist = 0;
+          startClientX = evt.touches[0].clientX;
+          startClientY = evt.touches[0].clientY;
+          startCamX = cam.x;
+          startCamY = cam.y;
+        } else if (evt.touches.length === 2) {
+          touchMode = 'pinch';
+          const t0 = evt.touches[0];
+          const t1 = evt.touches[1];
+          pinchStartDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+          pinchStartScale = cam.scale;
+          pinchWorldMid = screenToWorld(canvas, (t0.clientX + t1.clientX) / 2, (t0.clientY + t1.clientY) / 2);
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (evt) => {
+        evt.preventDefault();
+        if (touchMode === 'pan' && evt.touches.length === 1) {
+          const dx = evt.touches[0].clientX - startClientX;
+          const dy = evt.touches[0].clientY - startClientY;
+          movedDist = Math.hypot(dx, dy);
+          cam.x = startCamX - dx / cam.scale;
+          cam.y = startCamY - dy / cam.scale;
+          renderCanvasScene(canvas);
+        } else if (touchMode === 'pinch' && evt.touches.length === 2) {
+          const t0 = evt.touches[0];
+          const t1 = evt.touches[1];
+          const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+          const factor = dist / pinchStartDist;
+          cam.scale = Math.max(0.032, Math.min(0.48, pinchStartScale * factor));
+          const rect = canvas.getBoundingClientRect();
+          const midSx = (t0.clientX + t1.clientX) / 2 - rect.left;
+          const midSy = (t0.clientY + t1.clientY) / 2 - rect.top;
+          cam.x = pinchWorldMid.wx - (midSx - rect.width / 2) / cam.scale;
+          cam.y = pinchWorldMid.wy - (midSy - rect.height / 2) / cam.scale;
+          renderCanvasScene(canvas);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', () => {
+        touchMode = null;
+      });
+
       canvas.addEventListener('mousemove', (evt) => {
         if (dragging) {
           hideTooltip();
@@ -901,7 +1069,9 @@
           hoveredPathIds.clear();
           if (hit) {
             const isAscNode = Boolean(hit.a);
-            const allocSet = new Set((isAscNode ? state.allocatedAscNodes : state.allocatedNodes).map(String));
+            const allocSet = isAscNode
+              ? new Set((state.allocatedAscNodes || []).map(String))
+              : new Set([...(state.allocatedNodes || []), ...(state.weaponSet1Nodes || []), ...(state.weaponSet2Nodes || [])].map(String));
             if (!allocSet.has(hit.id)) {
               const origin = isAscNode ? (ascMeta ? ascMeta.startNodeId : hit.id) : cls.startNodeId;
               const p = window.POE2.TreeUtils.findShortestPath(
@@ -916,11 +1086,13 @@
         if (hit) {
           canvas.style.cursor = 'pointer';
           const isAscNode = Boolean(hit.a);
-          const allocSet = new Set((isAscNode ? state.allocatedAscNodes : state.allocatedNodes).map(String));
+          const allocSet = isAscNode
+            ? new Set((state.allocatedAscNodes || []).map(String))
+            : new Set([...(state.allocatedNodes || []), ...(state.weaponSet1Nodes || []), ...(state.weaponSet2Nodes || [])].map(String));
           const isAlloc = allocSet.has(hit.id);
           const st = stageMap[hit.id];
-          const stName = st === 'acts' ? 'Акты 1–3' : st === 'cruel' ? 'Жестокий' : st === 'endgame' ? 'Эндгейм' : '';
-          showTooltip(hit, evt, stName, cls.realName, hoveredPathIds.size, isAlloc);
+          const stName = st === 'acts' ? 'Акты 1–3' : st === 'cruel' ? 'Жестокий' : st === 'endgame' ? 'Эндгейм' : st === 'set1' ? 'Оружие I' : st === 'set2' ? 'Оружие II' : '';
+          showTooltip(hit, evt, stName, cls.realName, hoveredPathIds.size, isAlloc, state);
         } else {
           canvas.style.cursor = dragging ? 'grabbing' : 'grab';
           hideTooltip();
@@ -935,15 +1107,21 @@
       });
 
       canvas.addEventListener('click', (evt) => {
-        if (movedDist > 5) return; // ignore pan release
+        if (movedDist > 5) return;
         const { wx, wy } = screenToWorld(canvas, evt.clientX, evt.clientY);
-        const hit = hitTestNode(wx, wy, store.getState(), clsMeta, asc.nameEn);
+        const state = store.getState();
+        const hit = hitTestNode(wx, wy, state, clsMeta, asc.nameEn);
         if (!hit) return;
-        if (hit.a) {
-          store.toggleAscendancyNode(hit.id);
-        } else {
-          store.togglePassiveNode(hit.id);
+
+        if (hit.t === 3) {
+          const isAlloc = (state.allocatedNodes || []).map(String).includes(hit.id);
+          if (isAlloc) {
+            openJewelPickerModal(hit.id);
+            return;
+          }
         }
+        if (hit.a) store.toggleAscendancyNode(hit.id);
+        else store.togglePassiveNode(hit.id);
       });
 
       canvas.addEventListener('wheel', (evt) => {
@@ -962,12 +1140,11 @@
         renderCanvasScene(canvas);
       }, { passive: false });
 
-      // Search Input
+      // Search Input (RU + EN)
       const searchInput = container.querySelector('#tree-search');
       if (searchInput) {
         searchInput.addEventListener('input', (e) => {
-          const val = e.target.value;
-          store.getState().treeOptions.searchQuery = val;
+          store.getState().treeOptions.searchQuery = e.target.value;
           renderCanvasScene(canvas);
         });
         searchInput.addEventListener('keydown', (e) => {
@@ -976,13 +1153,21 @@
             if (!q) return;
             const found = tree.nodes.find((n) => {
               if (n.t === 8) return false;
-              const r = window.POE2.TreeUtils.resolveNodeDisplay(n, cls.realName);
-              return r.name.toLowerCase().includes(q) || r.stats.some((s) => s.toLowerCase().includes(q));
+              return window.POE2.I18n
+                ? window.POE2.I18n.matchesNodeQuery(n, cls.realName, q)
+                : n.n.toLowerCase().includes(q);
             });
             if (found) this.panToNode(canvas, found, 0.2);
           }
         });
       }
+
+      // Weapon Set Mode buttons
+      container.querySelectorAll('[data-ws-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          store.setWeaponSetMode(btn.getAttribute('data-ws-mode'));
+        });
+      });
 
       // HUD Toggles
       container.querySelector('#btn-toggle-arrows')?.addEventListener('click', () => {

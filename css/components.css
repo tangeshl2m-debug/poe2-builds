@@ -1176,3 +1176,136 @@
   font-size: 13px;
   box-shadow: var(--shadow-deep);
 }
+
+/* Gem Sprite Icons, EHP Dashboard, Gear Calc, PoB2 Tabs & Comparator */
+.gem-sprite-icon {
+  display: inline-block;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold-etched);
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+
+.gem-mini-input {
+  width: 48px;
+  padding: 2px 5px;
+  margin-left: 3px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-sm);
+  color: var(--parchment-bright);
+  font-size: 12px;
+  text-align: center;
+}
+
+.ehp-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.res-bar-item__row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+
+.ehp-big-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.ehp-metric {
+  background: var(--bg-input);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.ehp-metric span {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+.ehp-metric strong {
+  font-size: 18px;
+}
+
+.gear-calc-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.gear-calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--muted-ash);
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-iron);
+  text-align: left;
+}
+
+.compare-table th {
+  color: var(--gold-etched);
+  font-weight: 600;
+}
+
+.modal-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-iron);
+  padding-bottom: 8px;
+}
+
+@media (max-width: 720px) {
+  .tree-hud-top {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+  .tree-hud-group {
+    padding: 4px 6px;
+    gap: 4px;
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .tree-search-input {
+    width: 120px;
+  }
+  .tree-hud-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tree-legend {
+    display: none;
+  }
+  .tour-card {
+    max-width: 100%;
+  }
+  .asc-drawer {
+    width: calc(100% - 24px);
+    left: 12px;
+    right: 12px;
+  }
+}

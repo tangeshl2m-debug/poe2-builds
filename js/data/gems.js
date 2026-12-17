@@ -147,10 +147,69 @@
     ]
   };
 
+  function pickGemIcon(g, cat) {
+    const tags = (g.tags || []).join(' ').toLowerCase();
+    const id = g.id.toLowerCase();
+    if (id.includes('grenade') || tags.includes('граната')) return 'Art/2DArt/SkillIcons/ExplosiveGrenade.png';
+    if (tags.includes('клич') || id.includes('cry')) return 'Art/2DArt/SkillIcons/passives/WarCryEffect.png';
+    if (tags.includes('щит') || tags.includes('баклер') || id.includes('parry') || id.includes('riposte')) return 'Art/2DArt/SkillIcons/passives/shieldblock.png';
+    if (tags.includes('арбалет')) return 'Art/2DArt/SkillIcons/passives/CrossbowNotable.png';
+    if (tags.includes('лук')) return 'Art/2DArt/SkillIcons/passives/BowDamage.png';
+    if (tags.includes('копьё') || id.includes('spear') || id.includes('lance')) return 'Art/2DArt/SkillIcons/passives/SpearsNotable1.png';
+    if (tags.includes('посох') || id.includes('bell') || id.includes('flurry')) return 'Art/2DArt/SkillIcons/passives/DexterityDamagestaffNotable1.png';
+    if (tags.includes('миньон') || id.includes('skeletal') || id.includes('pain_offering') || id.includes('raging_spirits')) return 'Art/2DArt/SkillIcons/passives/miniondamageBlue.png';
+    if (tags.includes('ловушка') || id.includes('trap')) return 'Art/2DArt/SkillIcons/passives/Trap.png';
+    if (tags.includes('тотем')) return 'Art/2DArt/SkillIcons/passives/totemmax.png';
+    if (tags.includes('проклятие') || id.includes('despair') || id.includes('conductivity') || id.includes('flammability') || id.includes('hypothermia')) return 'Art/2DArt/SkillIcons/passives/CurseEffectNotable.png';
+    if (tags.includes('кровотечение') || id.includes('rake') || id.includes('blood')) return 'Art/2DArt/SkillIcons/passives/FasterBleeding2.png';
+    if (tags.includes('меч') || id.includes('whirling') || id.includes('blade')) return 'Art/2DArt/SkillIcons/passives/damagesword.png';
+    if (tags.includes('кинжал') || tags.includes('коготь') || id.includes('ambush') || id.includes('venom')) return 'Art/2DArt/SkillIcons/passives/criticaldaggerint.png';
+    if (tags.includes('булава') || tags.includes('слэм') || tags.includes('оглушение')) return 'Art/2DArt/SkillIcons/passives/macedmg.png';
+    if (tags.includes('молния') || id.includes('spark') || id.includes('storm') || id.includes('lightning') || id.includes('shock') || id.includes('electrocute') || id.includes('innervate')) return 'Art/2DArt/SkillIcons/passives/lightningint.png';
+    if (tags.includes('холод') || id.includes('frost') || id.includes('ice') || id.includes('comet') || id.includes('cold') || id.includes('glaciation')) return 'Art/2DArt/SkillIcons/passives/colddamage.png';
+    if (tags.includes('огонь') || id.includes('fire') || id.includes('flame') || id.includes('volcano') || id.includes('ash') || id.includes('molten')) return 'Art/2DArt/SkillIcons/passives/firedamage.png';
+    if (tags.includes('хаос') || tags.includes('яд') || id.includes('chaos') || id.includes('poison') || id.includes('wither') || id.includes('essence') || id.includes('contagion') || id.includes('plague')) return 'Art/2DArt/SkillIcons/passives/ChaosDamage.png';
+    if (id.includes('chain') || id.includes('fork') || id.includes('pierce') || id.includes('scatter')) return 'Art/2DArt/SkillIcons/passives/ChainingProjectiles.png';
+    if (id.includes('crit') || id.includes('ambush')) return 'Art/2DArt/SkillIcons/passives/criticalstrikechance.png';
+    if (id.includes('mana') || id.includes('clarity') || id.includes('inspiration') || id.includes('arcane')) return 'Art/2DArt/SkillIcons/passives/manaregeneration.png';
+    if (id.includes('vitality') || id.includes('cannibalism') || id.includes('need')) return 'Art/2DArt/SkillIcons/passives/lifepercentage.png';
+    if (id.includes('wind') || id.includes('frenzy') || id.includes('evasion')) return 'Art/2DArt/SkillIcons/passives/EvasionNode.png';
+    if (id.includes('ghost') || id.includes('grim') || id.includes('archmage')) return 'Art/2DArt/SkillIcons/passives/energyshield.png';
+    if (cat === 'spirit') return 'Art/2DArt/SkillIcons/passives/heroicspirit.png';
+    if (g.attr === 'str') return 'Art/2DArt/SkillIcons/passives/macedmg.png';
+    if (g.attr === 'dex') return 'Art/2DArt/SkillIcons/passives/BowDamage.png';
+    return 'Art/2DArt/SkillIcons/passives/lightningint.png';
+  }
+
   window.POE2.GemLookup = {};
   ['active', 'spirit', 'support'].forEach((cat) => {
     window.POE2.GEMS[cat].forEach((g) => {
-      window.POE2.GemLookup[g.id] = { ...g, type: cat };
+      g.type = cat;
+      g.icon = g.icon || pickGemIcon(g, cat);
+      if (cat === 'active' && !g.baseMana) {
+        g.baseMana = g.tags && g.tags.includes('Чары') ? 16 : 12;
+      }
+      window.POE2.GemLookup[g.id] = g;
     });
   });
+
+  window.POE2.GemUtils = {
+    getRequiredAttr(level) {
+      const lv = Math.max(1, Math.min(20, Number(level || 20)));
+      // PoE 2 lvl 1..20 gem attribute scaling (~14 at lv1 up to ~151 at lv20)
+      return Math.round(12 + (lv - 1) * 7.3);
+    },
+    getManaCost(gem, level, supports) {
+      if (!gem || gem.type !== 'active') return 0;
+      const lv = Math.max(1, Math.min(20, Number(level || 20)));
+      const base = (gem.baseMana || 12) * (1 + (lv - 1) * 0.14);
+      const sups = supports || [];
+      let mult = 1;
+      sups.forEach((sid) => {
+        if (sid === 'inspiration') mult *= 0.6;
+        else mult *= 1.18;
+      });
+      return Math.max(4, Math.round(base * mult));
+    }
+  };
 })();
