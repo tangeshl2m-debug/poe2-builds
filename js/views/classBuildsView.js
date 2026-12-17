@@ -18,7 +18,7 @@
       const selectedCls = state.selectedClassFilter;
       const selectedTag = state.selectedTagFilter;
 
-      const allTags = ['all', 'Старт лиги', 'Эндгейм', 'Босс-киллер', 'Быстрый фарм', 'Урон по времени', 'Танк'];
+      const allTags = ['all', 'Авторский', 'Старт лиги', 'Эндгейм', 'Босс-киллер', 'Быстрый фарм', 'Урон по времени', 'Танк'];
 
       const filteredBuilds = builds.filter((b) => {
         if (selectedCls !== 'all' && b.classId !== selectedCls) return false;
@@ -76,6 +76,9 @@
               .filter((n) => n && n.t === 2)
               .map((n) => n.n || n.nameRu);
 
+            const tierClass = b.tier === 'S+' ? 'Splus' : b.tier;
+            const tierLabel = b.tier === 'S+' ? 'S+ Авторский' : `${b.tier}-Тир`;
+
             return `
               <article class="build-card ${isCurrent ? 'is-current' : ''}">
                 <div>
@@ -84,7 +87,7 @@
                       <div class="build-card__class-line">${escapeHtml(cls.nameRu)} · ${escapeHtml(asc.nameRu)} (${escapeHtml(asc.nameEn)})</div>
                       <h3 class="build-card__title">${escapeHtml(b.title)}</h3>
                     </div>
-                    <span class="tier-badge tier-badge--${b.tier}">${b.tier}-Тир</span>
+                    <span class="tier-badge tier-badge--${tierClass}">${tierLabel}</span>
                   </div>
                   <p class="build-card__desc mt-8">${escapeHtml(b.description)}</p>
                 </div>

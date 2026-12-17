@@ -1631,10 +1631,541 @@
       pros: ['Безопасная игра из-за угла через ловушки', 'Можно заранее заминировать босса до начала фазы', 'Высокий Энергощит с CI'],
       cons: ['Задержка срабатывания ловушек требует привычки на быстрых картах'],
       levelingNotes: 'Подключите «Веерный выстрел» (Scattershot) к Грозовой ловушке как можно раньше — бросок сразу нескольких ловушек кардинально ускоряет зачистку.'
+    },
+
+    // =========================================================
+    // 21–30. 10 AUTHOR SIGNATURE BUILDS (S+ EFFICIENCY)
+    // =========================================================
+
+    // 21. WARRIOR — WARBRINGER (Авторский S+)
+    {
+      id: 'warrior_warbringer_totem_cry',
+      classId: 'warrior',
+      ascendancyId: 'warbringer',
+      title: 'Рёв Предков и Взрыв Брони',
+      subtitle: 'Авторский S+: Тотем предков + бесконечные боевые кличи + слом брони ниже нуля',
+      tier: 'S+',
+      tags: ['Авторский', 'Босс-киллер', 'Танк'],
+      description: 'Идеальный гибрид выживаемости и урона Воина: Тотемы предков автоматически вколачивают Слэмы, Вестник войны ломает броню врагов ниже нуля, а Сейсмический клич без отката взрывает трупы.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'ancestral_totem', role: 'Основной урон тотемами', weaponSet: 'I', supports: ['fist_of_war', 'aftershock', 'heft', 'brutality', 'martial_tempo'] },
+          { gemId: 'seismic_cry', role: 'Спам-клич без КД (взрыв трупов)', weaponSet: 'I', supports: ['magnified_effect', 'overpower', 'ingenuity'] },
+          { gemId: 'hammer_of_gods', role: 'Финишер по боссу', weaponSet: 'I', supports: ['concentrated_effect', 'heft', 'fist_of_war'] }
+        ],
+        spiritGems: [
+          { gemId: 'scavenged_plating', supports: ['vitality'] },
+          { gemId: 'time_of_need', supports: ['cannibalism'] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Сейсмический клич (Seismic Cry)', detail: 'Вестник войны убирает откат: первый убитый враг взрывает всю толпу.' },
+          { step: 2, skill: 'Тотем предков (Ancestral Totem)', detail: 'Добивает редких монстров, пока вы двигаетесь дальше.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Тотем предков x2 -> Сейсмический клич', detail: 'Слом брони опускается в минус, а тотемы непрерывно оглушают босса.' },
+          { step: 2, skill: 'Молот богов', detail: 'Сбрасываем под 0-броню босса для ваншота фазы.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Двуручная булава (+6–7 к уровню умений)', affixes: ['+Уровень умений ближнего боя (обязательно для тотема!)', '+% Физ. урон', '+Скорость атаки'] },
+        { slot: 'Вторая рука', item: 'Щит со снижением урона и блоком', affixes: ['+Шанс блока (35%+)', '+Броня', '+Здоровье'] },
+        { slot: 'Шлем', item: 'Greathelm', affixes: ['+Макс. здоровье', '+Броня', '+Резисты'] },
+        { slot: 'Доспех', item: 'Heavy Plate', affixes: ['+1800+ Брони', '+Макс. здоровье', '+Дух'] },
+        { slot: 'Перчатки', item: 'Titan Mitts', affixes: ['+Скорость атаки', '+Плоский физ. урон', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Steel Greaves', affixes: ['+30% Скорость бега', '+Броня', '+Здоровье'] },
+        { slot: 'Пояс', item: 'Heavy Belt', affixes: ['+Сила', '+Макс. здоровье', '+Резисты'] },
+        { slot: 'Амулет', item: 'Amber Amulet', affixes: ['+3 к уровню умений ближнего боя', '+Дух', '+Броня%'] },
+        { slot: 'Кольца', item: 'Iron Rings', affixes: ['+Плоский физ. урон', '+Здоровье', '+Резист к хаосу'] },
+        { slot: 'Флаконы и Обереги', item: 'Life Flask + Stone Charm', affixes: ['Мгновенное лечение', 'Иммунитет к оглушению'] }
+      ],
+      pros: ['Безопаснейший геймплей: тотемы бьют, пока вы уворачиваетесь', 'Слом брони в минус даёт огромный буст урона', 'Уверенно проходит весь пинакл-контент без зеркальных вещей'],
+      cons: ['Тотемы потребляют заметное количество маны при частой перестановке'],
+      levelingNotes: 'Урон Тотема предков сильнее всего растёт от «+уровень умений ближнего боя» на оружии и амулете.'
+    },
+
+    // 22. MERCENARY — TACTICIAN (Авторский S+)
+    {
+      id: 'merc_tactician_pin_artillery',
+      classId: 'mercenary',
+      ascendancyId: 'tactician',
+      title: 'Осадный Шквал и Ледяной Залп',
+      subtitle: 'Авторский S+: Тотальная заморозка + Пригвождение + Артиллерийская баллиста',
+      tier: 'S+',
+      tags: ['Авторский', 'Старт лиги', 'Контроль'],
+      description: 'Идеальный тактический контроль: Болты вечной мерзлоты и Пригвождение (Pin) полностью парализуют врагов, Осколочные заряды взрывают замороженные цели, а экономия 50% Духа у Тактика позволяет включить больше аур.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'permafrost_bolts', role: 'Заморозка пачек', weaponSet: 'I', supports: ['martial_tempo', 'glaciation', 'cold_infusion', 'fork', 'pierce'] },
+          { gemId: 'fragmentation_rounds', role: 'Взрыв заморозки', weaponSet: 'I', supports: ['biting_frost', 'heft', 'brutality', 'close_combat', 'concentrated_effect'] },
+          { gemId: 'artillery_ballista', role: 'Огневая поддержка (Pin)', weaponSet: 'I', supports: ['scattershot', 'martial_tempo', 'fire_infusion'] }
+        ],
+        spiritGems: [
+          { gemId: 'herald_of_ice', supports: ['glaciation', 'magnified_effect'] },
+          { gemId: 'combat_frenzy', supports: ['precision'] },
+          { gemId: 'scavenged_plating', supports: [] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Болты вечной мерзлоты', detail: 'Замораживаем толпу — Вестник льда + Осколочные заряды разрывают экран.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Артиллерийская баллиста x2', detail: 'Пригвождает босса к месту и наносит постоянный урон.' },
+          { step: 2, skill: 'Болты мерзлоты -> Осколочные заряды', detail: 'Замораживаем босса и раскалываем с +50% урона от Жгучего мороза.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Bombard / Siege Crossbow', affixes: ['+% Физический урон', '+Плоский урон холодом/физой', '+Скорость перезарядки'] },
+        { slot: 'Вторая рука', item: 'Двуручный арбалет', affixes: ['—'] },
+        { slot: 'Шлем', item: 'Armour/Ev Helm', affixes: ['+Здоровье', '+Меткость', '+Резисты'] },
+        { slot: 'Доспех', item: 'Hybrid Brigandine', affixes: ['+Броня и Уклонение', '+Здоровье', '+Дух'] },
+        { slot: 'Перчатки', item: 'Rare Gloves', affixes: ['+Скорость атаки', '+Плоский физ. урон', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Swift Greaves', affixes: ['+30% Скорость бега', '+Здоровье', '+Резисты'] },
+        { slot: 'Пояс', item: 'Heavy Belt', affixes: ['+Сила', '+Здоровье', '+Резисты'] },
+        { slot: 'Амулет', item: 'Solar Amulet', affixes: ['+Уровень умений снарядов', '+Дух', '+Здоровье'] },
+        { slot: 'Кольца', item: 'Sapphire / Iron Rings', affixes: ['+Плоский урон холодом/физой', '+Здоровье', '+Мана за убийство'] },
+        { slot: 'Флаконы и Обереги', item: 'Life/Mana Flask + Thawing Charm', affixes: ['Анти-заморозка', 'Восстановление маны'] }
+      ],
+      pros: ['Монстры не успевают добежать: заморозка + Pin полностью выключают врагов', 'Снижение резервации Духа на 50% экономит кучу Духа', 'Лёгкий переход от старта до Т15+ карт'],
+      cons: ['Требует переключения между двумя магазинами арбалета на боссах'],
+      levelingNotes: 'Подключите «Жгучий мороз» (Biting Frost) в Осколочные заряды — вы будете наносить x1.5 урона каждый раз, когда раскалываете замороженную цель.'
+    },
+
+    // 23. RANGER — DEADEYE (Авторский S+)
+    {
+      id: 'ranger_deadeye_arcane_barrage',
+      classId: 'ranger',
+      ascendancyId: 'deadeye',
+      title: 'Тайный Арсенал и Магнитный Залп',
+      subtitle: 'Авторский S+: Лук + Жезл (Arcane Archery) — двойной скейл молнии и самонаводящиеся залпы',
+      tier: 'S+',
+      tags: ['Авторский', 'Быстрый фарм', 'Босс-киллер'],
+      description: 'Изобретательный гибридный билд на основе ключевого таланта «Тайная стрельба» (Arcane Archery): вы держите Лук и Жезл одновременно, усиливая Магнитный залп и Стрелу молнии с максимальной скоростью Снайпера.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'lightning_arrow', role: 'Зачистка карт', weaponSet: 'I', supports: ['martial_tempo', 'chain', 'lightning_infusion', 'primal_armament', 'innervate'] },
+          { gemId: 'lightning_rod', role: 'Стержни на арене', weaponSet: 'I', supports: ['scattershot', 'electrocute', 'lightning_infusion'] },
+          { gemId: 'magnetic_salvo', role: 'Самонаводящийся залп по боссу', weaponSet: 'I', supports: ['concentrated_effect', 'supercritical', 'close_combat', 'lightning_mastery'] }
+        ],
+        spiritGems: [
+          { gemId: 'herald_of_thunder', supports: ['innervate'] },
+          { gemId: 'wind_dancer', supports: ['precision'] },
+          { gemId: 'combat_frenzy', supports: [] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Стрела молнии -> Вестник грома', detail: 'Чистит экран с цепями на максимальной скорости бега.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Громоотвод x2 -> Магнитный залп', detail: 'Втыкаем стержни под босса и взрываем их залпом самонаводящихся ракет молнии.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Dualstring Bow (+1 стрела)', affixes: ['+Плоский урон молнией', '+% Физ. урон', '+Скорость атаки и Крит'] },
+        { slot: 'Вторая рука', item: 'Жезл молнии (через Arcane Archery!)', affixes: ['+% Урон молнией', '+Шанс крита', '+Скорость/Мана'] },
+        { slot: 'Шлем', item: 'Evasion/ES Helm', affixes: ['+Здоровье', '+Меткость', '+Уклонение'] },
+        { slot: 'Доспех', item: 'Evasion Coat', affixes: ['+1400+ Уклонения', '+Дух (45+)', '+Здоровье'] },
+        { slot: 'Перчатки', item: 'Howa / Rare Gloves', affixes: ['+Плоский урон молнией', '+Скорость атаки', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Sleek Boots', affixes: ['+35% Скорость бега', '+Уклонение', '+Здоровье'] },
+        { slot: 'Пояс', item: 'Ingenuity / Utility Belt', affixes: ['+Усиление колец', '+Здоровье', '+Резисты'] },
+        { slot: 'Амулет', item: 'Solar Amulet', affixes: ['+Уровень умений снарядов', '+Дух', '+Крит. урон'] },
+        { slot: 'Кольца', item: 'Topaz Rings', affixes: ['+Плоский урон молнией к атакам', '+Здоровье', '+Резисты'] },
+        { slot: 'Флаконы и Обереги', item: 'Oasis Life Flask + Thawing Charm', affixes: ['+30% усиление флаконов от Оазиса', 'Анти-заморозка'] }
+      ],
+      pros: ['Магнитный залп гарантированно попадает по подвижным боссам', 'Очень высокая скорость фарма с Попутным ветром', 'Усиленное лечение банками через Оазис'],
+      cons: ['Нельзя использовать колчан, пока в руке жезл (нужен мощный жезл на урон молнии)'],
+      levelingNotes: 'До взятия Arcane Archery бегайте с обычным колчаном — меняйте его на сильный Жезл молнии только в конце кампании.'
+    },
+
+    // 24. HUNTRESS — SPIRIT WALKER (Авторский S+)
+    {
+      id: 'huntress_spiritwalker_twister',
+      classId: 'huntress',
+      ascendancyId: 'spirit_walker',
+      title: 'Вихрь Азмери и Стая Духов',
+      subtitle: 'Авторский S+: Двойные спутники (Trusted Kinship) + Стихийные Вихри и Взрывное копьё',
+      tier: 'S+',
+      tags: ['Авторский', 'Гибрид', 'Быстрый фарм'],
+      description: 'Уникальный синергичный билд Копейщицы-Странника: вы призываете сразу двух разных зверей-спутников через «Верное родство», поджигаете землю Взрывным копьём и запускаете десятки стихийных Вихрей.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'twister', role: 'Рикошетящие вихри', weaponSet: 'I', supports: ['scattershot', 'fork', 'persistence', 'martial_tempo', 'primal_armament'] },
+          { gemId: 'explosive_spear', role: 'Подпитка огнём + АоЕ', weaponSet: 'I', supports: ['fire_infusion', 'magnified_effect', 'concentrated_effect', 'heft'] },
+          { gemId: 'parry', role: 'Контратака', weaponSet: 'I', supports: ['overpower'] }
+        ],
+        spiritGems: [
+          { gemId: 'combat_frenzy', supports: ['precision'] },
+          { gemId: 'wind_dancer', supports: ['cannibalism'] },
+          { gemId: 'herald_of_ash', supports: [] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Взрывное копьё -> Вихрь (Twister)', detail: 'Вихри впитывают горящую землю и разлетаются огненными торнадо по всему коридору.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Взрывное копьё -> спам Вихрей', detail: 'Спутники Азмери отвлекают босса и баффают крит, пока вихри кружат вокруг цели.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Seaglass / Winged Spear', affixes: ['+% Физический урон', '+Плоский стихийный урон', '+Скорость атаки и Крит'] },
+        { slot: 'Вторая рука', item: 'Buckler (Баклер)', affixes: ['+Уклонение', '+Шанс блока', '+Здоровье'] },
+        { slot: 'Шлем', item: 'Evasion Helm', affixes: ['+Здоровье', '+Уклонение', '+Резисты'] },
+        { slot: 'Доспех', item: 'Evasion Chest (+Дух для 2 спутников)', affixes: ['+Дух (50+)', '+1200+ Уклонения', '+Здоровье'] },
+        { slot: 'Перчатки', item: 'Rare Gloves', affixes: ['+Скорость атаки', '+Плоский урон огнём/молнией', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Agile Boots', affixes: ['+30% Скорость бега', '+Уклонение', '+Здоровье'] },
+        { slot: 'Пояс', item: 'Utility Belt', affixes: ['+Здоровье', '+Заряды оберегов', '+Резисты'] },
+        { slot: 'Амулет', item: 'Jade Amulet', affixes: ['+Дух (40+)', '+Уровень умений снарядов', '+Шанс крита'] },
+        { slot: 'Кольца', item: 'Ruby / Topaz Rings', affixes: ['+Плоский урон к атакам', '+Здоровье', '+Резисты'] },
+        { slot: 'Флаконы и Обереги', item: 'Life Flask + Stone Charm', affixes: ['Анти-оглушение', 'Лечение'] }
+      ],
+      pros: ['Невероятно динамичный стиль с двумя спутниками и роем вихрей', 'Отличная зачистка закрытых карт за счёт рикошетов Вихря', 'Высокое уклонение и скользящий блок'],
+      cons: ['Спутники требуют запаса Духа на броне и амулете'],
+      levelingNotes: 'Взрывное копьё создаёт огненную зону, а Вихрь, пролетая над ней, получает экстра-урон огнём — всегда бросайте их в паре.'
+    },
+
+    // 25. MONK — MARTIAL ARTIST (Авторский S+)
+    {
+      id: 'monk_martial_hollow_palm',
+      classId: 'monk',
+      ascendancyId: 'martial_artist',
+      title: 'Пустая Ладонь и Каменный Кулак',
+      subtitle: 'Авторский S+: Безоружный стиль (Hollow Palm) — скорость от Уклонения и крит от ЭЩ',
+      tier: 'S+',
+      tags: ['Авторский', 'Ближний бой', 'Быстрый фарм'],
+      description: 'Идеальный рукопашный Монах без оружия: «Техника пустой ладони» превращает Уклонение вашей брони в сумасшедшую скорость атаки, а Энергощит — в базовый шанс крита для Нисходящего грома и Колокола.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'tempest_flurry', role: 'Ураганная серия ударов', weaponSet: 'I', supports: ['martial_tempo', 'lightning_infusion', 'close_combat', 'ambush', 'innervate'] },
+          { gemId: 'falling_thunder', role: 'Разряд зарядами (АоЕ + Босс)', weaponSet: 'I', supports: ['concentrated_effect', 'supercritical', 'primal_armament', 'electrocute'] },
+          { gemId: 'tempest_bell', role: 'Ударный Колокол', weaponSet: 'I', supports: ['concentrated_effect', 'rage_sup', 'heft'] }
+        ],
+        spiritGems: [
+          { gemId: 'herald_of_thunder', supports: ['innervate'] },
+          { gemId: 'combat_frenzy', supports: [] },
+          { gemId: 'ghost_dance', supports: [] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Шквал бури -> Нисходящий гром', detail: 'Набиваем заряды за долю секунды и сносим экран цепной молнией.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Грозовой колокол -> Шквал бури', detail: 'Безоружные удары бьют по 8–12 раз в секунду, превращая Колокол в пулемёт волн.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'ПУСТО (требуется для Hollow Palm!)', affixes: ['Слот должен быть пустым!'] },
+        { slot: 'Вторая рука', item: 'ПУСТО (требуется для Hollow Palm!)', affixes: ['Слот должен быть пустым!'] },
+        { slot: 'Шлем', item: 'Pure ES / Ev Mask (450+ ES)', affixes: ['+Макс. Энергощит (дает базовый крит!)', '+Уклонение', '+Резисты'] },
+        { slot: 'Доспех', item: 'Hybrid Ev/ES Coat', affixes: ['+1400+ Уклонения и 400+ ЭЩ', '+Дух', '+Резисты'] },
+        { slot: 'Перчатки', item: 'Ev/ES Gloves', affixes: ['+Плоский урон молнией/физой', '+Скорость атаки', '+ЭЩ'] },
+        { slot: 'Сапоги', item: 'Ev/ES Boots', affixes: ['+30% Скорость бега', '+Энергощит и Уклонение', '+Резисты'] },
+        { slot: 'Пояс', item: 'Ingenuity / Crystal Belt', affixes: ['+Усиление колец', '+Энергощит', '+Резисты'] },
+        { slot: 'Амулет', item: 'Astramentis / Lapis Amulet', affixes: ['+Уровень умений ближнего боя', '+% Энергощит', '+Дух'] },
+        { slot: 'Кольца', item: 'Topaz Rings', affixes: ['+Высокий плоский урон молнией и физой к атакам', '+ЭЩ/Мана'] },
+        { slot: 'Флаконы и Обереги', item: 'Life/Mana Flask + Thawing Charm', affixes: ['Восстановление маны', 'Анти-заморозка'] }
+      ],
+      pros: ['Не нужно искать дорогой боевой посох — урон скейлится от уровня камня и брони!', 'Сумасшедшая скорость атаки от Уклонения', 'Огромный базовый крит от Энергощита'],
+      cons: ['Оба слота рук должны быть свободны, поэтому меньше слотов под статы с оружия'],
+      levelingNotes: 'Пока качаетесь в 1–2 акте, берите обычный боевой посох; как только откроете Hollow Palm Technique и наденете броню с ЭЩ/Уклонением — снимайте оружие!'
+    },
+
+    // 26. SORCERESS — DISCIPLE OF VARASHTA (Авторский S+)
+    {
+      id: 'sorc_varashta_djinn_comet',
+      classId: 'sorceress',
+      ascendancyId: 'disciple_of_varashta',
+      title: 'Песчаный Джинн и Чёрное Пламя',
+      subtitle: 'Авторский S+: Завет чёрного пламени (100% Огонь в Хаос) + Залп углей и Джинны Варашты',
+      tier: 'S+',
+      tags: ['Авторский', 'Хаос', 'Эндгейм'],
+      description: 'Нестандартная и невероятно мощная сборка Чародейки: «Завет чёрного пламени» полностью переводит огненные чары и поджоги в чистый урон Хаосом, который усиливается печатями Джиннов и проклятием Отчаяние.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'ember_fusillade', role: 'Залп чёрного пламени', weaponSet: 'I', supports: ['arcane_tempo', 'scattershot', 'chaos_mastery', 'considered_casting', 'spell_echo'] },
+          { gemId: 'flame_wall', role: 'Усиление углей', weaponSet: 'I', supports: ['persistence', 'magnified_effect'] },
+          { gemId: 'despair', role: 'Проклятие (срез хаоса)', weaponSet: 'I', supports: ['magnified_effect', 'persistence'] }
+        ],
+        spiritGems: [
+          { gemId: 'withering_presence', supports: ['persistence'] },
+          { gemId: 'grim_feast', supports: ['clarity'] },
+          { gemId: 'raging_spirits', supports: ['feeding_frenzy'] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Стена пламени -> Залп углей', detail: 'Рой парящих углей чёрного пламени самонаводится на врагов и поджигает их уроном хаоса.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Отчаяние + Стена пламени', detail: 'Режем сопротивление хаосу и накладываем Увядание аурой.' },
+          { step: 2, skill: 'Залп углей + Джинн Варашты', detail: 'Сильнейший хаос-поджог плавит босса без страха перед огненными резистами.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Жезл на чары хаоса/огня', affixes: ['+4–5 к уровню чар', '+% Урон хаосом / чарами', '+Скорость каста'] },
+        { slot: 'Вторая рука', item: 'Focus (Фокус) 350+ ЭЩ', affixes: ['+Энергощит', '+Уровень чар', '+Мана'] },
+        { slot: 'Шлем', item: 'Pure ES Circlet', affixes: ['+350+ ЭЩ', '+Интеллект', '+Резисты'] },
+        { slot: 'Доспех', item: 'Pure ES Regalia', affixes: ['+700+ ЭЩ', '+Дух (40+)', '+Резисты'] },
+        { slot: 'Перчатки', item: 'ES Gloves', affixes: ['+Энергощит', '+Скорость каста', '+Резисты'] },
+        { slot: 'Сапоги', item: 'ES Boots', affixes: ['+30% Скорость бега', '+Энергощит', '+Мана'] },
+        { slot: 'Пояс', item: 'Crystal Belt', affixes: ['+Энергощит', '+Мана', '+Резисты'] },
+        { slot: 'Амулет', item: 'Lapis Amulet', affixes: ['+3 к уровню чар', '+% Энергощит', '+Дух'] },
+        { slot: 'Кольца', item: 'Amethyst Rings', affixes: ['+% Урон хаосом', '+Скорость сотворения', '+ЭЩ'] },
+        { slot: 'Флаконы и Обереги', item: 'Mana + Life Flask, Stone Charm', affixes: ['Анти-оглушение', 'Регенерация маны'] }
+      ],
+      pros: ['Игнорирует монстров с высоким сопротивлением огню за счёт конвертации в Хаос', 'Барьер Варашты + Мрачный пир дают огромную плотность ЭЩ', 'Самонаводящиеся угли очень удобны на картах'],
+      cons: ['Пока не взят Завет чёрного пламени, используйте проклятие Горючесть вместо Отчаяния'],
+      levelingNotes: 'До середины кампании играйте обычными огненными чарами, а при взятии Blackflame Covenant переключайте проклятие на Отчаяние (Despair).'
+    },
+
+    // 27. WITCH — BLOOD MAGE (Авторский S+)
+    {
+      id: 'witch_bloodmage_crimson_spark',
+      classId: 'witch',
+      ascendancyId: 'blood_mage',
+      title: 'Багровая Искра и Бесконечная Кровь',
+      subtitle: 'Авторский S+: 15% базовый крит чар + Сверхлечение до 7000+ ХП + Cast on Crit Комета',
+      tier: 'S+',
+      tags: ['Авторский', 'Эндгейм', 'Босс-киллер'],
+      description: 'Апогей скейлинга Мага крови: базовая вероятность крита чар поднимается до 15%, крит-множитель растёт от максимума здоровья, а критическая Искра мгновенно обрушивает на боссов Кометы через Cast on Crit.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'spark', role: 'Критический спам-кристалл', weaponSet: 'I', supports: ['arcane_tempo', 'pierce', 'supercritical', 'spell_echo', 'inspiration'] },
+          { gemId: 'comet', role: 'Внутрь Cast on Crit', weaponSet: 'I', supports: ['concentrated_effect', 'cold_mastery', 'biting_frost'] },
+          { gemId: 'conductivity', role: 'Проклятие молнии', weaponSet: 'I', supports: ['magnified_effect', 'persistence'] }
+        ],
+        spiritGems: [
+          { gemId: 'cast_on_crit', supports: ['clarity'] },
+          { gemId: 'grim_feast', supports: ['vitality'] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Искра (Spark)', detail: 'Каждый крит Искры подбирает кровавые сферы (удвоение HP) и запускает авто-Кометы.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Проводимость -> Искра', detail: 'При 80%+ шансе крита Cast on Crit сбрасывает 2–3 Кометы каждую секунду прямо на босса.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Жезл на крит чар и +уровень', affixes: ['+4–5 к уровню чар молнии', '+100%+ Шанс крита чар', '+Скорость каста'] },
+        { slot: 'Вторая рука', item: 'Focus (Фокус) на крит + ХП/ЭЩ', affixes: ['+Макс. здоровье / ЭЩ', '+Шанс крита чар', '+Уровень чар'] },
+        { slot: 'Шлем', item: 'Veil / Hybrid Circlet', affixes: ['+Макс. здоровье', '+ЭЩ (конвертится в ХП!)', '+Шанс крита'] },
+        { slot: 'Доспех', item: 'Kaom’s / High ES Chest', affixes: ['+800+ ЭЩ (для Crimson Power = +800 HP!)', '+Дух (60+)', '+Здоровье'] },
+        { slot: 'Перчатки', item: 'Maligaro’s / Rare Gloves', affixes: ['+Крит. урон', '+Макс. здоровье', '+Резисты'] },
+        { slot: 'Сапоги', item: 'Rare Boots', affixes: ['+30% Скорость бега', '+Макс. здоровье', '+Резисты'] },
+        { slot: 'Пояс', item: 'Ingenuity / Heavy Belt', affixes: ['+Макс. здоровье', '+Сила', '+Резисты'] },
+        { slot: 'Амулет', item: 'Ruby / Solar Amulet', affixes: ['+3 к уровню всех чар', '+Дух', '+Макс. здоровье'] },
+        { slot: 'Кольца', item: 'Breach / Sapphire Rings', affixes: ['+Скорость сотворения', '+Макс. здоровье', '+Мана/Реген'] },
+        { slot: 'Флаконы и Обереги', item: 'Life Flask + Stone Charm', affixes: ['Защита от оглушения', 'Моментальное лечение'] }
+      ],
+      pros: ['Огромный пул здоровья (6000–8000 HP со сверхлечением) без проблем с хаосом', 'Постоянный похититель жизни от чар (Vitality Siphon)', 'Бешеный ДПС в эндгейме за счёт скейла крита от ХП'],
+      cons: ['Первые 2 испытания Восхождения даются тяжелее, пока не взято похищение ХП'],
+      levelingNotes: 'В 1–2 акте не берите первую пассивку Мага крови раньше времени — подождите, пока откроете сразу 2-е очко (Vitality Siphon) для похищения здоровья!'
+    },
+
+    // 28. DRUID — SHAMAN (Авторский S+)
+    {
+      id: 'druid_shaman_lord_of_wilds',
+      classId: 'druid',
+      ascendancyId: 'shaman',
+      title: 'Повелитель Дебрей и Магма-Шторм',
+      subtitle: 'Авторский S+: Талисман + Скипетр одновременно (Lord of the Wilds) + Wildsurge бури',
+      tier: 'S+',
+      tags: ['Авторский', 'Гибрид', 'Босс-киллер'],
+      description: 'Идеальный Друид-гибрид: ключевой талант «Повелитель дебрей» разрешает держать Скипетр прямо вместе с Талисманом зверя, давая Дух и ауры для бурь Wildsurge, а каждый слэм Медведя взрывает Вулкан.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'furious_slam', role: 'Сокрушитель Медведя', weaponSet: 'I', supports: ['fist_of_war', 'aftershock', 'fire_infusion', 'heft', 'rage_sup'] },
+          { gemId: 'volcano', role: 'Вулкан (+50% от Wildsurge!)', weaponSet: 'I', supports: ['magnified_effect', 'fire_mastery', 'concentrated_effect', 'persistence'] },
+          { gemId: 'lightning_storm', role: 'Грозовой шторм', weaponSet: 'I', supports: ['lightning_mastery', 'supercritical', 'arcane_tempo'] }
+        ],
+        spiritGems: [
+          { gemId: 'herald_of_ash', supports: ['magnified_effect'] },
+          { gemId: 'scavenged_plating', supports: ['vitality'] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Яростный сокрушитель (Furious Slam)', detail: 'Разносит пачки в облике медведя под постоянной регенерацией Ярости.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Вулкан + Грозовой шторм', detail: 'Выставляем усиленные на +50% урона штормы (Wildsurge) прямо под боссом.' },
+          { step: 2, skill: 'Яростный сокрушитель', detail: 'Провоцирует выбросы магмы из Вулкана с каждым ударом лап.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Мощный Талисман зверя', affixes: ['+% Физ. урон', '+Плоский огонь/физа', '+Уровень умений формы/природы'] },
+        { slot: 'Вторая рука', item: 'Редкий Скипетр (через Lord of the Wilds!)', affixes: ['+140+ Духа', '+% Урон союзников/стихий', '+Мана и Интеллект'] },
+        { slot: 'Шлем', item: 'Armour/ES Helm', affixes: ['+Здоровье', '+ЭЩ и Броня', '+Резисты'] },
+        { slot: 'Доспех', item: 'Armour/ES Chest', affixes: ['+Броня и ЭЩ', '+Макс. здоровье', '+Резисты'] },
+        { slot: 'Перчатки', item: 'Plate/ES Gloves', affixes: ['+Плоский урон к атакам', '+Скорость атаки', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Greaves', affixes: ['+30% Скорость бега', '+Здоровье', '+Резисты'] },
+        { slot: 'Пояс', item: 'Heavy Belt', affixes: ['+Сила', '+Макс. здоровье', '+Резисты'] },
+        { slot: 'Амулет', item: 'Amber Amulet', affixes: ['+Уровень умений природы/огня', '+Дух', '+Здоровье'] },
+        { slot: 'Кольца', item: 'Ruby Rings', affixes: ['+Урон огнём', '+Здоровье', '+Сила/Инт'] },
+        { slot: 'Флаконы и Обереги', item: 'Life Flask + Stone Charm', affixes: ['Анти-оглушение', 'Лечение'] }
+      ],
+      pros: ['Не нужно свапать оружие: Талисман и Скипетр активны всегда одновременно', '+50% больше урона природными чарами за полцены маны', 'Огромная плотность и урон по боссам'],
+      cons: ['Требует хорошего редкого Скипетра с высоким Духом, чтобы покрыть штраф 50% less Spirit'],
+      levelingNotes: 'Подберите Скипетр на 150+ Духа перед тем как брать Lord of the Wilds.'
+    },
+
+    // 29. DUELIST — MASTER AT ARMS (Авторский S+)
+    {
+      id: 'duelist_master_cyclone_crit',
+      classId: 'duelist',
+      ascendancyId: 'master_at_arms',
+      title: 'Стальной Циклон и Жатва Крови',
+      subtitle: 'Авторский S+: Непрерывный Циклон с Vaal Pact + Потрошение (Eviscerate) с усиленным кровотоком',
+      tier: 'S+',
+      tags: ['Авторский', 'Быстрый фарм', 'Ближний бой'],
+      description: 'Идеальный Дуэлянт формата «Крутись и побеждай»: Циклон зачищает карты без единой остановки под мгновенным отжором от Соглашения с ваал, а Потрошение накладывает усиленное кровотечение Багровым натиском.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'cyclone', role: 'Непрерывная зачистка', weaponSet: 'I', supports: ['martial_tempo', 'magnified_effect', 'brutality', 'heft', 'rage_sup'] },
+          { gemId: 'eviscerate', role: 'Казнь босса кровотоком', weaponSet: 'I', supports: ['concentrated_effect', 'brutality', 'heft', 'supercritical', 'close_combat'] },
+          { gemId: 'whirling_slash', role: 'Рывок и усиление', weaponSet: 'I', supports: ['martial_tempo', 'overpower'] }
+        ],
+        spiritGems: [
+          { gemId: 'wind_dancer', supports: ['cannibalism'] },
+          { gemId: 'scavenged_plating', supports: ['vitality'] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Циклон (Cyclone)', detail: 'Зажимаем одну кнопку и ведём курсор сквозь всю карту — все монстры падают в движении.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Циклон -> Потрошение (Eviscerate)', detail: 'Набираем стаки Ярости Циклоном и бьём усиленным Потрошением под Багровым натиском.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Двуручный или парные мечи на крит', affixes: ['+% Физический урон (180%+)', '+Плоский физ. урон', '+Скорость атаки и Крит'] },
+        { slot: 'Вторая рука', item: 'Второй меч / Баклер', affixes: ['+Шанс крита', '+Скорость атаки', '+Блок/Уклонение'] },
+        { slot: 'Шлем', item: 'Armour/Ev Helm', affixes: ['+Макс. здоровье', '+Меткость', '+Резисты'] },
+        { slot: 'Доспех', item: 'Hybrid Brigandine', affixes: ['+1400+ Брони/Уклонения', '+Макс. здоровье', '+Дух'] },
+        { slot: 'Перчатки', item: 'Rare Gloves', affixes: ['+Похищение здоровья (Life Leech)', '+Скорость атаки', '+Плоский физ. урон'] },
+        { slot: 'Сапоги', item: 'Swift Greaves', affixes: ['+30% Скорость бега', '+Здоровье', '+Резисты'] },
+        { slot: 'Пояс', item: 'Heavy Belt', affixes: ['+Сила', '+Макс. здоровье', '+Резисты'] },
+        { slot: 'Амулет', item: 'Jade / Amber Amulet', affixes: ['+Уровень умений ближнего боя', '+Крит. урон', '+Дух'] },
+        { slot: 'Кольца', item: 'Iron / Steel Rings', affixes: ['+Плоский физ. урон', '+Похищение здоровья/маны', '+Здоровье'] },
+        { slot: 'Флаконы и Обереги', item: 'Life Flask + Stone Charm', affixes: ['Анти-оглушение', 'Усиление отжора'] }
+      ],
+      pros: ['Непрерывный отжор HP от каждого удара через Vaal Pact', 'Комфортная 1-кнопочная зачистка карт на ходу', 'Мощный кровоток по пинакл-боссам'],
+      cons: ['С Vaal Pact флаконы здоровья не лечат — весь отхил идёт через похищение в бою'],
+      levelingNotes: 'Обязательно найдите свойство «Похищение здоровья от физических атак» (Life Leech) на перчатках или кольце, прежде чем брать Vaal Pact!'
+    },
+
+    // 30. SHADOW — INFILTRATOR (Авторский S+)
+    {
+      id: 'shadow_infiltrator_nightguard',
+      classId: 'shadow',
+      ascendancyId: 'infiltrator',
+      title: 'Повелитель Теней и Ночной Барьер',
+      subtitle: 'Авторский S+: Щит Nightguard (Embrace the Night) + Шквал клинков и Удар из засады',
+      tier: 'S+',
+      tags: ['Авторский', 'Босс-киллер', 'Ближний бой'],
+      description: 'Идеальный гибрид скорости и живучести Тени: «Объятия ночи» создают поглощающий щит Nightguard (1000+ ед.), «Остановка сердца» режет урон по времени на 50%, а Шквал клинков под критами сбривает боссов за секунды.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'blade_flurry', role: 'Основная атака (6 стадий)', weaponSet: 'I', supports: ['martial_tempo', 'supercritical', 'ambush', 'close_combat', 'deadly_poison'] },
+          { gemId: 'ambush_strike', role: 'Мгновенный блинк + Крит', weaponSet: 'I', supports: ['supercritical', 'chaos_mastery', 'bursting_plague'] },
+          { gemId: 'venom_gyre', role: 'Дальняя зачистка', weaponSet: 'I', supports: ['fork', 'martial_tempo', 'deadly_poison'] }
+        ],
+        spiritGems: []
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Ядовитый водоворот -> Удар из засады', detail: 'Мгновенно прыгаем между пачками, взрывая отравленных врагов.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Удар из засады -> Шквал клинков', detail: 'Ловим крит-окно и заряжаем все 6 стадий Шквала клинков под прикрытием щита Nightguard.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Кинжал на крит + хаос', affixes: ['+Шанс крита (10%+)', '+Плоский урон хаосом/физой', '+Скорость атаки'] },
+        { slot: 'Вторая рука', item: 'Второй кинжал или коготь', affixes: ['+Крит. множитель', '+Скорость атаки', '+Похищение маны'] },
+        { slot: 'Шлем', item: 'Ev/ES Mask', affixes: ['+Энергощит и Уклонение', '+Шанс крита', '+Резисты'] },
+        { slot: 'Доспех', item: 'Ev/ES Coat', affixes: ['+Уклонение и ЭЩ', '+Макс. здоровье', '+Резисты (Дух не нужен!)'] },
+        { slot: 'Перчатки', item: 'Shadow Gloves', affixes: ['+Скорость атаки', '+Крит. урон', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Agile Boots', affixes: ['+30% Скорость бега', '+Уклонение', '+Резисты'] },
+        { slot: 'Пояс', item: 'Utility Belt', affixes: ['+Здоровье', '+Резист к хаосу', '+Ловкость'] },
+        { slot: 'Амулет', item: 'Lapis Amulet', affixes: ['+Шанс крита и Множитель', '+Уровень умений ближнего боя', '+Здоровье'] },
+        { slot: 'Кольца', item: 'Amethyst Rings', affixes: ['+Плоский урон хаосом/физой', '+Меткость', '+Здоровье'] },
+        { slot: 'Флаконы и Обереги', item: 'Life/Mana Flask + Thawing Charm', affixes: ['Анти-заморозка', 'Восстановление маны'] }
+      ],
+      pros: ['Не нужно искать Дух на вещах — Embrace the Night даёт щит Nightguard без Духа', 'Режет DoT-урон на 50% за счёт Heartstopper', 'Огромный крит-урон по одиночным целям'],
+      cons: ['Требует понимания позиционирования при поддержании Шквала клинков'],
+      levelingNotes: 'До взятия Embrace the Night используйте обычные ауры Духа (Призрачный танец и Танцующий с ветром), затем смело меняйте шмот на чистый урон и ЭЩ/Уклонение.'
     }
   ];
 
-  // Hydrate all 20 builds with verified real PoE 2 (1.0) connected paths & Ascendancy allocations
+  // Hydrate all 30 builds with verified real PoE 2 (1.0) connected paths, Ascendancy allocations & default jewels
   const realPaths = window.POE2.REAL_BUILD_PATHS || {};
   window.POE2.BUILDS.forEach((b) => {
     const rp = realPaths[b.id];
@@ -1652,6 +2183,9 @@
     }
     if (Array.isArray(rp.ascOrder)) {
       b.ascendancyOrder = rp.ascOrder.slice();
+    }
+    if (rp.defaultJewels && typeof rp.defaultJewels === 'object') {
+      b.defaultJewels = { ...rp.defaultJewels };
     }
   });
 })();

@@ -119,6 +119,13 @@
   letter-spacing: 0.04em;
 }
 
+.tier-badge--Splus {
+  background: linear-gradient(135deg, rgba(158, 42, 43, 0.55) 0%, rgba(200, 162, 90, 0.28) 100%);
+  color: #ffe394;
+  border: 1px solid var(--gold-bright);
+  box-shadow: 0 0 10px rgba(232, 196, 104, 0.25);
+}
+
 .tier-badge--S {
   background: rgba(232, 196, 104, 0.16);
   color: var(--gold-bright);

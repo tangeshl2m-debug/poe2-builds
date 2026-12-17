@@ -67,7 +67,7 @@
       weaponSetMode: 'main', // 'main' | 'set1' | 'set2'
       weaponSet1Nodes: [],
       weaponSet2Nodes: [],
-      jewels: {},
+      jewels: deepClone(firstBuild.defaultJewels || {}),
       gearTier: 'endgame',
       gearStats: window.POE2.TreeUtils.getDefaultGearProfile(cls, 'endgame'),
       allocatedAscNodes: getBuildAscAllocation(cls, asc, firstBuild),
@@ -190,7 +190,7 @@
       state.weaponSetMode = 'main';
       state.weaponSet1Nodes = [];
       state.weaponSet2Nodes = [];
-      state.jewels = {};
+      state.jewels = deepClone(b.defaultJewels || {});
       state.gearTier = 'endgame';
       state.gearStats = window.POE2.TreeUtils.getDefaultGearProfile(cls, 'endgame');
       state.ascendancyOrder = deepClone(b.ascendancyOrder || []);
@@ -416,7 +416,7 @@
       state.allocatedNodes = [String(cls.startNodeId)];
       state.weaponSet1Nodes = [];
       state.weaponSet2Nodes = [];
-      state.jewels = {};
+      state.jewels = deepClone(b.defaultJewels || {});
       notify('treeChanged');
     },
 

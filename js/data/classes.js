@@ -238,6 +238,18 @@
             { nameRu: 'Тёмное жертвоприношение', nameEn: 'Ritual Sacrifice', desc: 'Поглощает свойства убитых редких монстров на 20 секунд.', mods: { dpsPct: 24, evasionPct: 25 } },
             { nameRu: 'Мистический амулет', nameEn: 'Mystic Attunement', desc: '+25% к эффективности амулета и оберегов (Charms).', mods: { spirit: 25, life: 70 } }
           ])
+        },
+        {
+          id: 'spirit_walker',
+          nameRu: 'Духовный странник',
+          nameEn: 'Spirit Walker',
+          summary: 'Два верных спутника, стихийные вихри и динамичная синергия копий и зверей Азмери.',
+          tree: makeAscTree('spirit_walker', [
+            { nameRu: 'Зов Азмери', nameEn: 'Azmeri Companion', desc: 'Усиливает урон и выживаемость спутников на 40%.', mods: { spirit: 30, dpsPct: 20 } },
+            { nameRu: 'Мастерство вихря', nameEn: 'Whirling Gale', desc: 'Вихрь (Twister) поглощает стихии с земли и наносит +30% больше урона.', mods: { dpsPct: 28 } },
+            { nameRu: 'Отскок и ярость', nameEn: 'Agile Disengage', desc: 'Отскок (Disengage) даёт заряды Бешенства и ускоряет атаку.', mods: { evasionPct: 35, dpsPct: 18 } },
+            { nameRu: 'Единство стаи', nameEn: 'Pack Synergy', desc: 'Вы и ваши спутники получаете +25% к скорости атаки и криту.', mods: { critChance: 25, dpsPct: 24 } }
+          ])
         }
       ]
     },
@@ -271,6 +283,18 @@
             { nameRu: 'Ярость стихий', nameEn: 'Sunder my Enemies', desc: 'Критические удары игнорируют стихийные сопротивления врагов.', mods: { dpsPct: 32, critChance: 25 } },
             { nameRu: 'Вестник бурь', nameEn: '...and Protect me from Harm', desc: 'Уклонение также даёт снижение физического урона как броня.', mods: { evasionPct: 35, armourPct: 35 } },
             { nameRu: 'Освобождённый аватар', nameEn: 'Unbound Avatar', desc: 'Накапливает ярость стихий для активации формы Аватара (+40% урона стихиями).', mods: { dpsPct: 26 } }
+          ])
+        },
+        {
+          id: 'martial_artist',
+          nameRu: 'Мастер боевых искусств',
+          nameEn: 'Martial Artist',
+          summary: 'Сокрушительный безоружный стиль (Way of the Stonefist), комбо-заряды и ураганная скорость атак.',
+          tree: makeAscTree('martial_artist', [
+            { nameRu: 'Путь каменного кулака', nameEn: 'Way of the Stonefist', desc: 'Усиливает безоружные атаки (Hollow Palm) на +35% физ. и стихийного урона.', mods: { dpsPct: 32 } },
+            { nameRu: 'Безупречный поток', nameEn: 'Flowing Momentum', desc: 'Каждая третья атака даёт Заряд энергии и восстанавливает ЭЩ.', mods: { es: 120, dpsPct: 20 } },
+            { nameRu: 'Шквал ладоней', nameEn: 'Palm Tempest', desc: '+25% больше скорости атаки без оружия и с боевым посохом.', mods: { dpsPct: 24, evasionPct: 30 } },
+            { nameRu: 'Громовой резонанс', nameEn: 'Thunderous Cadence', desc: 'Заряды энергии усиливают критический урон на 50%.', mods: { critChance: 30, dpsPct: 26 } }
           ])
         },
         {

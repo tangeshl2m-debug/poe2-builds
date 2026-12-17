@@ -76,7 +76,20 @@
       { id: 'ambush_strike', nameRu: 'Удар из засады', nameEn: 'Ambush Strike', attr: 'dex', tags: ['Кинжал', 'Крит', 'Яд'], desc: 'Мгновенный телепорт за спину врага с гарантированным критическим ударом.' },
       { id: 'venom_gyre', nameRu: 'Ядовитый водоворот', nameEn: 'Venom Gyre', attr: 'dex', tags: ['Коготь', 'Кинжал', 'Снаряд'], desc: 'Бросает возвращающиеся отравленные клинки, которые можно выпустить веером в босса.' },
       { id: 'lightning_trap', nameRu: 'Грозовая ловушка', nameEn: 'Lightning Trap', attr: 'int', tags: ['Ловушка', 'Молния', 'Снаряд'], desc: 'Бросает ловушку, выпускающую кольцо пронзающих снарядов молнии при срабатывании.' },
-      { id: 'bear_trap', nameRu: 'Капкан', nameEn: 'Bear Trap', attr: 'dex', tags: ['Ловушка', 'Физика', 'Босс'], desc: 'Обездвиживает босса и увеличивает весь входящий урон по нему на 25%.' }
+      { id: 'bear_trap', nameRu: 'Капкан', nameEn: 'Bear Trap', attr: 'dex', tags: ['Ловушка', 'Физика', 'Босс'], desc: 'Обездвиживает босса и увеличивает весь входящий урон по нему на 25%.' },
+
+      // Additional Meta & Signature PoE 2 Gems
+      { id: 'ancestral_totem', nameRu: 'Тотем предков', nameEn: 'Ancestral Warrior Totem', attr: 'str', tags: ['Тотем', 'Булава', 'Слэм'], desc: 'Призывает тотем воина предков, использующий вставленные слэмы по области.' },
+      { id: 'permafrost_bolts', nameRu: 'Болты вечной мерзлоты', nameEn: 'Permafrost Bolts', attr: 'dex', tags: ['Арбалет', 'Холод', 'Заморозка'], desc: 'Выпускает веер ледяных болтов, мгновенно замораживающих врагов.' },
+      { id: 'fragmentation_rounds', nameRu: 'Осколочные заряды', nameEn: 'Fragmentation Rounds', attr: 'str', tags: ['Арбалет', 'Взрыв', 'Физика'], desc: 'Раскалывает замороженных врагов с колоссальным взрывным уроном по области.' },
+      { id: 'artillery_ballista', nameRu: 'Артиллерийская баллиста', nameEn: 'Artillery Ballista', attr: 'str', tags: ['Тотем', 'Огонь', 'Пригвождение'], desc: 'Устанавливает баллисту, обстреливающую врагов разрывными болтами с неба.' },
+      { id: 'magnetic_salvo', nameRu: 'Магнитный залп', nameEn: 'Magnetic Salvo', attr: 'dex', tags: ['Лук', 'Молния', 'Босс'], desc: 'Выпускает самонаводящиеся разряды из воткнутых в землю Громоотводов.' },
+      { id: 'twister', nameRu: 'Вихрь', nameEn: 'Twister', attr: 'dex', tags: ['Копьё', 'Стихии', 'Снаряд'], desc: 'Запускает рикошетящие вихри, впитывающие лёд, огонь или молнию на пути.' },
+      { id: 'explosive_spear', nameRu: 'Взрывное копьё', nameEn: 'Explosive Spear', attr: 'dex', tags: ['Копьё', 'Огонь', 'АоЕ'], desc: 'Метает копьё, взрывающееся огненной волной и оставляющее горящую землю.' },
+      { id: 'falling_thunder', nameRu: 'Нисходящий гром', nameEn: 'Falling Thunder', attr: 'dex', tags: ['Посох', 'Молния', 'Босс'], desc: 'Поглощает заряды энергии ради обрушения мощнейших цепных молний.' },
+      { id: 'ember_fusillade', nameRu: 'Залп углей', nameEn: 'Ember Fusillade', attr: 'int', tags: ['Чары', 'Огонь', 'Снаряд'], desc: 'Призывает парящие огненные угли, которые залпом летят в ближайших врагов.' },
+      { id: 'cyclone', nameRu: 'Циклон', nameEn: 'Cyclone', attr: 'dex', tags: ['Меч', 'Топор', 'Поддержание'], desc: 'Вращение с оружием в движении, наносящее серию быстрых ударов вокруг.' },
+      { id: 'eviscerate', nameRu: 'Потрошение', nameEn: 'Eviscerate', attr: 'str', tags: ['Меч', 'Кровотечение', 'Босс'], desc: 'Двойной рубящий удар с огромным множителем кровотечения после блока или атаки.' }
     ],
 
     spirit: [
@@ -94,7 +107,8 @@
       { id: 'cast_on_shock', nameRu: 'Сотворение при шоке', nameEn: 'Cast on Shock', attr: 'int', spiritCost: 60, tags: ['Дух', 'Триггер'], desc: 'Накапливает энергию при наложении Шока для авто-каста мощных чар.' },
       { id: 'raging_spirits', nameRu: 'Неистовые духи', nameEn: 'Raging Spirits', attr: 'int', spiritCost: 30, tags: ['Дух', 'Миньон'], desc: 'Огненные чары призывают рой пылающих черепов, атакующих ближайших врагов.' },
       { id: 'withering_presence', nameRu: 'Иссушающее присутствие', nameEn: 'Withering Presence', attr: 'int', spiritCost: 30, tags: ['Дух', 'Хаос'], desc: 'Постоянно накладывает Увядание (Wither) на врагов в радиусе ауры (+урон хаосом).' },
-      { id: 'blasphemy', nameRu: 'Богохульство', nameEn: 'Blasphemy', attr: 'int', spiritCost: 60, tags: ['Дух', 'Аура', 'Проклятие'], desc: 'Превращает вставленные проклятия в постоянную ауру вокруг персонажа.' }
+      { id: 'blasphemy', nameRu: 'Богохульство', nameEn: 'Blasphemy', attr: 'int', spiritCost: 60, tags: ['Дух', 'Аура', 'Проклятие'], desc: 'Превращает вставленные проклятия в постоянную ауру вокруг персонажа.' },
+      { id: 'cast_on_crit', nameRu: 'Сотворение при крите', nameEn: 'Cast on Critical', attr: 'int', spiritCost: 60, tags: ['Дух', 'Триггер'], desc: 'Автоматически творит вставленные чары при нанесении критических ударов.' }
     ],
 
     support: [
