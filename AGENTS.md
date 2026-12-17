@@ -3,8 +3,8 @@
 ## 1. Обзор проекта
 - **Название:** Exile Forge — Планировщик билдов Path of Exile 2 (`v3.0`)
 - **Локальная папка:** `H:\Projects\poe2-build-planner`
-- **GitHub репозиторий:** `https://github.com/tangeshl2m-debug/poe2-build-planner` (ветка `main`)
-- **Живой сайт (GitHub Pages):** `https://tangeshl2m-debug.github.io/poe2-build-planner/`
+- **GitHub репозиторий:** `https://github.com/tangeshl2m-debug/poe2-builds` (ветка `main`)
+- **Живой сайт (GitHub Pages):** `https://tangeshl2m-debug.github.io/poe2-builds/`
 - **Стек:** Чистый статический фронтенд (HTML + CSS + Vanilla JS на глобальном пространстве `window.POE2`, без сборщика), локальный Node-сервер `server.mjs`, Python-генератор маршрутов пассивного дерева в `tools/`.
 
 ## 2. Карта файлов
@@ -61,6 +61,6 @@
    ```
    После `push` проверьте готовность сборки:
    ```powershell
-   gh api repos/tangeshl2m-debug/poe2-build-planner/pages/builds/latest
+   gh api repos/tangeshl2m-debug/poe2-builds/pages/builds/latest
    ```
    Убедитесь, что `status` стал `"built"`, а живой URL отвечает `HTTP 200` с новой версией.

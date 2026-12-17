@@ -1,7 +1,7 @@
 # Exile Forge — Планировщик билдов Path of Exile 2 (`v3.0`)
 
-- **Онлайн-версия (GitHub Pages):** https://tangeshl2m-debug.github.io/poe2-build-planner/
-- **Репозиторий GitHub:** https://github.com/tangeshl2m-debug/poe2-build-planner
+- **Онлайн-версия (GitHub Pages):** https://tangeshl2m-debug.github.io/poe2-builds/
+- **Репозиторий GitHub:** https://github.com/tangeshl2m-debug/poe2-builds
 
 ## Возможности
 - **10 классов PoE 2 и 30 готовых билдов** (по 3 на каждый класс, включая **10 авторских `S+` сборок**) с фильтрацией по классам и стилям игры, а также быстрым переключением в боковой панели.
