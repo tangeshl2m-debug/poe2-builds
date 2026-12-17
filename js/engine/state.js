@@ -416,7 +416,7 @@
       state.allocatedNodes = [String(cls.startNodeId)];
       state.weaponSet1Nodes = [];
       state.weaponSet2Nodes = [];
-      state.jewels = deepClone(b.defaultJewels || {});
+      state.jewels = {};
       notify('treeChanged');
     },
 
