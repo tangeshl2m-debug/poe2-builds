@@ -1,35 +1,69 @@
 (function () {
   window.POE2 = window.POE2 || {};
 
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-
-  const ATTR_COLORS = {
-    str: '#d9534f',
-    dex: '#4da66b',
-    int: '#4a8fd4',
-    str_dex: '#d98236',
-    dex_int: '#48b0c7',
-    str_int: '#c79a48',
-    neutral: '#b8a88a'
+  const STAGE_COLORS = {
+    acts: '#e8c468',
+    cruel: '#d98236',
+    endgame: '#d94b4b',
+    custom: '#4ec9a0'
   };
 
-  function el(tag, attrs, text) {
-    const node = document.createElementNS(SVG_NS, tag);
-    if (attrs) {
-      Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
-    }
-    if (text !== undefined) node.textContent = text;
-    return node;
+  // Shared Sprite Atlas Cache
+  const atlasCache = {
+    skills: null,
+    frame: null,
+    groupBg: null,
+    classBgs: {}
+  };
+
+  let redrawCallbacks = new Set();
+  let rafScheduled = false;
+
+  function scheduleAllRedraws() {
+    if (rafScheduled) return;
+    rafScheduled = true;
+    requestAnimationFrame(() => {
+      rafScheduled = false;
+      redrawCallbacks.forEach((fn) => fn());
+    });
   }
 
-  // Camera state persists across renders
+  function loadImage(src, onDone) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (onDone) onDone(img);
+      scheduleAllRedraws();
+    };
+    img.src = src;
+    return img;
+  }
+
+  function ensureCoreAtlases() {
+    if (!atlasCache.skills) atlasCache.skills = loadImage('assets/tree/skills.webp');
+    if (!atlasCache.frame) atlasCache.frame = loadImage('assets/tree/frame.webp');
+    if (!atlasCache.groupBg) atlasCache.groupBg = loadImage('assets/tree/group-background.webp');
+  }
+
+  function getClassBgImage(bgFile) {
+    if (!bgFile) return null;
+    if (!atlasCache.classBgs[bgFile]) {
+      atlasCache.classBgs[bgFile] = loadImage(`assets/tree/${bgFile}`);
+    }
+    return atlasCache.classBgs[bgFile];
+  }
+
+  // Camera state in world coordinates (~ -15000..15000)
   const cam = {
     x: 0,
     y: 0,
-    scale: 0.72,
+    scale: 0.085,
     initializedForBuild: null
   };
 
+  // Interaction transient state
+  let hoveredNodeId = null;
+  let hoveredPathIds = new Set();
   let tooltipEl = null;
 
   function ensureTooltip() {
@@ -46,37 +80,73 @@
     if (tooltipEl) tooltipEl.hidden = true;
   }
 
-  function showTooltip(node, evt, stageLabel) {
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function makeIconCropHtml(iconPath) {
+    const sp = window.POE2.PASSIVE_TREE.sprites.skills[iconPath];
+    const img = atlasCache.skills;
+    if (!sp || !img || !img.complete || !img.naturalWidth) return '';
+    const [sx, sy, sw, sh] = sp;
+    const size = 40;
+    const scaleX = size / sw;
+    const scaleY = size / sh;
+    const bgW = Math.round(img.naturalWidth * scaleX);
+    const bgH = Math.round(img.naturalHeight * scaleY);
+    const posX = -Math.round(sx * scaleX);
+    const posY = -Math.round(sy * scaleY);
+    return `<div style="width:${size}px;height:${size}px;border-radius:50%;border:1.5px solid #c8a25a;flex-shrink:0;background-image:url('assets/tree/skills.webp');background-size:${bgW}px ${bgH}px;background-position:${posX}px ${posY}px;background-repeat:no-repeat;"></div>`;
+  }
+
+  function showTooltip(node, evt, stageLabel, classRealName, pathCost, isAlloc) {
     const tip = ensureTooltip();
+    const resolved = window.POE2.TreeUtils.resolveNodeDisplay(node, classRealName);
     const typeNames = {
-      origin: 'Исток класса',
-      travel: 'Путь характеристик',
-      small: 'Малое пассивное умение',
-      notable: 'Значимое умение (Notable)',
-      keystone: 'Ключевой талант (Keystone)',
-      jewel: 'Гнездо самоцвета (Jewel Socket)'
+      0: 'Малое умение',
+      1: 'Значимое умение (Notable)',
+      2: 'Ключевой талант (Keystone)',
+      3: 'Гнездо самоцвета (Jewel Socket)',
+      4: 'Старт класса',
+      5: 'Старт Восхождения',
+      6: 'Умение Восхождения',
+      7: 'Значимое умение Восхождения'
     };
-    const mods = node.mods || {};
-    const modLines = [];
-    if (mods.str) modLines.push(`+${mods.str} к Силе`);
-    if (mods.dex) modLines.push(`+${mods.dex} к Ловкости`);
-    if (mods.int) modLines.push(`+${mods.int} к Интеллекту`);
-    if (mods.life) modLines.push(`+${mods.life} к базовому Здоровью`);
-    if (mods.mana) modLines.push(`+${mods.mana} к базовой Мане`);
-    if (mods.es) modLines.push(`+${mods.es} к базовому Энергощиту`);
-    if (mods.spirit) modLines.push(`+${mods.spirit} к Духу (Spirit)`);
-    if (mods.dpsPct) modLines.push(`+${mods.dpsPct}% к урону`);
-    if (mods.critChance) modLines.push(`+${mods.critChance}% к шансу крита`);
-    if (mods.armourPct) modLines.push(`+${mods.armourPct}% к Броне`);
-    if (mods.evasionPct) modLines.push(`+${mods.evasionPct}% к Уклонению`);
+
+    const iconHtml = makeIconCropHtml(resolved.icon);
+    const statsHtml = (resolved.stats || [])
+      .map((line) => `<div>• ${escapeHtml(line)}</div>`)
+      .join('');
+    const flavourHtml = node.f
+      ? `<div style="margin-top:6px;font-style:italic;color:#c8a25a;font-size:11px;">${escapeHtml(node.f)}</div>`
+      : '';
+
+    let hintText = '';
+    if (node.t === 4 || node.t === 5) {
+      hintText = 'Начальная точка дерева';
+    } else if (isAlloc) {
+      hintText = 'Клик: убрать узел (и отрезанные ветки)';
+    } else if (pathCost > 0) {
+      hintText = `Клик: проложить путь (+${pathCost} очк.)`;
+    } else {
+      hintText = 'Клик: добавить узел';
+    }
 
     tip.innerHTML = `
-      <div class="tree-tooltip__type">${typeNames[node.type] || 'Узел'} ${stageLabel ? '· ' + stageLabel : ''}</div>
-      <div class="tree-tooltip__name">${node.nameRu}</div>
-      <div class="tree-tooltip__en">${node.nameEn}</div>
-      <div style="margin-bottom:6px;color:#e6dcc8;">${node.desc}</div>
-      ${modLines.length ? `<div class="tree-tooltip__mods">${modLines.map((l) => `<div>• ${l}</div>`).join('')}</div>` : ''}
-      <div class="tree-tooltip__hint">Клик: добавить/убрать узел (путь строится автоматически)</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        ${iconHtml}
+        <div>
+          <div class="tree-tooltip__type">${escapeHtml(node.a ? `${node.a} · ${typeNames[node.t]}` : typeNames[node.t])}${stageLabel ? ' · ' + escapeHtml(stageLabel) : ''}</div>
+          <div class="tree-tooltip__name">${escapeHtml(resolved.name || 'Узел')}</div>
+        </div>
+      </div>
+      ${statsHtml ? `<div class="tree-tooltip__mods">${statsHtml}</div>` : '<div class="text-muted">Узел соединения</div>'}
+      ${flavourHtml}
+      <div class="tree-tooltip__hint">${escapeHtml(hintText)}</div>
     `;
     tip.hidden = false;
     positionTooltip(evt);
@@ -94,22 +164,30 @@
     tooltipEl.style.top = `${Math.max(8, top)}px`;
   }
 
+  function getNodeStageMap(state) {
+    const map = {};
+    const snap = state.stagesSnapshot || {};
+    if (snap.endgame && snap.endgame.nodes) snap.endgame.nodes.forEach((id) => { map[String(id)] = 'endgame'; });
+    if (snap.cruel && snap.cruel.nodes) snap.cruel.nodes.forEach((id) => { map[String(id)] = 'cruel'; });
+    if (snap.acts && snap.acts.nodes) snap.acts.nodes.forEach((id) => { map[String(id)] = 'acts'; });
+    return map;
+  }
+
   function computeDirectedRouteEdges(allocatedOrder, originId, adjacency) {
-    // Reconstruct ordered spanning tree edges from originId along allocated nodes
-    const set = new Set(allocatedOrder);
-    if (!set.has(originId)) return [];
-    const visited = new Set([originId]);
-    const queue = [originId];
+    const set = new Set((allocatedOrder || []).map(String));
+    const sidOrigin = String(originId);
+    if (!set.has(sidOrigin)) return [];
+    const visited = new Set([sidOrigin]);
+    const queue = [sidOrigin];
     const dirEdges = [];
-    // Sort neighbors by their index in allocatedOrder so route follows the curated build progression!
     const orderIndex = {};
-    allocatedOrder.forEach((id, idx) => { orderIndex[id] = idx; });
+    (allocatedOrder || []).forEach((id, idx) => { orderIndex[String(id)] = idx; });
 
     while (queue.length > 0) {
       const curr = queue.shift();
       const neighbors = (adjacency[curr] || [])
         .filter((nb) => set.has(nb) && !visited.has(nb))
-        .sort((a, b) => (orderIndex[a] ?? 9999) - (orderIndex[b] ?? 9999));
+        .sort((a, b) => (orderIndex[a] ?? 99999) - (orderIndex[b] ?? 99999));
 
       neighbors.forEach((nb) => {
         visited.add(nb);
@@ -120,100 +198,510 @@
     return dirEdges;
   }
 
-  function getNodeStageMap(state) {
-    const map = {};
-    const snap = state.stagesSnapshot || {};
-    if (snap.endgame && snap.endgame.nodes) snap.endgame.nodes.forEach((id) => { map[id] = 'endgame'; });
-    if (snap.cruel && snap.cruel.nodes) snap.cruel.nodes.forEach((id) => { map[id] = 'cruel'; });
-    if (snap.acts && snap.acts.nodes) snap.acts.nodes.forEach((id) => { map[id] = 'acts'; });
-    return map;
+  function getNodeGeometry(node) {
+    // Half-widths in PoE2 world coordinates from GetNodeTargetSize
+    switch (node.t) {
+      case 0: return { iconR: 37, frameR: 54 };
+      case 1: return { iconR: 54, frameR: 80 };
+      case 2: return { iconR: 82, frameR: 120 };
+      case 3: return { iconR: 46, frameR: 76 };
+      case 4: return { iconR: 60, frameR: 115 };
+      case 5: return { iconR: 34, frameR: 50 };
+      case 6: return { iconR: 37, frameR: 78 };
+      case 7: return { iconR: 54, frameR: 98 };
+      default: return { iconR: 37, frameR: 54 };
+    }
   }
 
-  function renderAscendancySvg(svg, ascObj, state) {
-    svg.innerHTML = '';
-    if (!ascObj || !ascObj.tree) return;
-    const allocSet = new Set(state.allocatedAscNodes);
-    const nodeMap = {};
-    ascObj.tree.nodes.forEach((n) => { nodeMap[n.id] = n; });
+  function getFrameKey(node, isAlloc, isHovered) {
+    if (node.ov) {
+      if (isAlloc && node.ov.alloc) return node.ov.alloc;
+      if (isHovered && node.ov.path) return node.ov.path;
+      if (node.ov.unalloc) return node.ov.unalloc;
+    }
+    switch (node.t) {
+      case 0: return isAlloc ? 'PSSkillFrameActive' : (isHovered ? 'PSSkillFrameHighlighted' : 'PSSkillFrame');
+      case 1: return isAlloc ? 'NotableFrameAllocated' : (isHovered ? 'NotableFrameCanAllocate' : 'NotableFrameUnallocated');
+      case 2: return isAlloc ? 'KeystoneFrameAllocated' : (isHovered ? 'KeystoneFrameCanAllocate' : 'KeystoneFrameUnallocated');
+      case 3: return isAlloc ? 'JewelFrameAllocated' : (isHovered ? 'JewelFrameCanAllocate' : 'JewelFrameUnallocated');
+      case 5: return 'AscendancyMiddle';
+      case 6: return isAlloc ? 'AscendancyFrameNormalAllocated' : (isHovered ? 'AscendancyFrameNormalCanAllocate' : 'AscendancyFrameNormalUnallocated');
+      case 7: return isAlloc ? 'AscendancyFrameNotableAllocated' : (isHovered ? 'AscendancyFrameNotableCanAllocate' : 'AscendancyFrameNotableUnallocated');
+      default: return 'PSSkillFrame';
+    }
+  }
 
-    const defs = el('defs');
-    const marker = el('marker', {
-      id: 'asc-arrow', viewBox: '0 0 10 10', refX: '8', refY: '5',
-      markerWidth: '5', markerHeight: '5', orient: 'auto-start-reverse'
-    });
-    marker.appendChild(el('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: '#e8c468' }));
-    defs.appendChild(marker);
-    svg.appendChild(defs);
+  function computeOrbitalArc(n1, n2, orbit, orbitRadii) {
+    const absOrbit = Math.abs(orbit);
+    const r = orbitRadii[absOrbit];
+    if (!r || absOrbit === 0) return null;
+    const dx = n2.x - n1.x;
+    const dy = n2.y - n1.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 0.1 || dist >= r * 2) return null;
 
-    ascObj.tree.edges.forEach(([a, b]) => {
-      const na = nodeMap[a];
-      const nb = nodeMap[b];
-      if (!na || !nb) return;
-      const active = allocSet.has(a) && allocSet.has(b);
-      svg.appendChild(el('line', {
-        x1: na.x, y1: na.y, x2: nb.x, y2: nb.y,
-        stroke: active ? '#e8c468' : '#3a3028',
-        'stroke-width': active ? 2.5 : 1.5,
-        'marker-end': active ? 'url(#asc-arrow)' : ''
-      }));
-    });
+    const perp = Math.sqrt(Math.max(0, r * r - (dist * dist) / 4)) * (orbit > 0 ? 1 : -1);
+    const cx = n1.x + dx / 2 + perp * (dy / dist);
+    const cy = n1.y + dy / 2 - perp * (dx / dist);
 
-    const orderMap = {};
-    (state.ascendancyOrder || []).forEach((id, i) => { orderMap[id] = i + 1; });
+    const a1 = Math.atan2(n1.y - cy, n1.x - cx);
+    const a2 = Math.atan2(n2.y - cy, n2.x - cx);
+    let diff = a2 - a1;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
 
-    ascObj.tree.nodes.forEach((n) => {
-      const isAlloc = allocSet.has(n.id);
-      const r = n.type === 'start' ? 10 : n.type === 'notable' ? 13 : 8;
-      const g = el('g', { style: 'cursor:pointer' });
-      g.appendChild(el('circle', {
-        cx: n.x, cy: n.y, r,
-        fill: isAlloc ? (n.type === 'notable' ? '#7b2223' : '#423320') : '#171310',
-        stroke: isAlloc ? '#e8c468' : '#574a3e',
-        'stroke-width': n.type === 'notable' ? 2.2 : 1.4
-      }));
+    return {
+      cx, cy, r, a1, a2,
+      anticlockwise: diff < 0,
+      midAngle: a1 + diff * 0.68,
+      tangentAngle: a1 + diff * 0.68 + (diff < 0 ? -Math.PI / 2 : Math.PI / 2)
+    };
+  }
 
-      if (orderMap[n.id]) {
-        g.appendChild(el('circle', {
-          cx: n.x + 11, cy: n.y - 10, r: 7,
-          fill: '#e8c468', stroke: '#120e0b', 'stroke-width': 1.2
-        }));
-        const txt = el('text', {
-          x: n.x + 11, y: n.y - 6.5,
-          'text-anchor': 'middle', fill: '#120e0b',
-          'font-size': '9.5', 'font-weight': '700'
-        }, String(orderMap[n.id]));
-        g.appendChild(txt);
+  function drawEdgeSegment(ctx, n1, n2, orbit, orbitRadii) {
+    const arc = computeOrbitalArc(n1, n2, orbit, orbitRadii);
+    ctx.beginPath();
+    if (arc) {
+      ctx.arc(arc.cx, arc.cy, arc.r, arc.a1, arc.a2, arc.anticlockwise);
+    } else {
+      ctx.moveTo(n1.x, n1.y);
+      ctx.lineTo(n2.x, n2.y);
+    }
+    ctx.stroke();
+  }
+
+  function drawArrowhead(ctx, x, y, angle, size, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.75, -size * 0.62);
+    ctx.lineTo(-size * 0.45, 0);
+    ctx.lineTo(-size * 0.75, size * 0.62);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderCanvasScene(canvas) {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(rect.width * dpr);
+    const targetH = Math.round(rect.height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const ctx = canvas.getContext('2d');
+    const store = window.POE2.Store;
+    const state = store.getState();
+    const tree = window.POE2.PASSIVE_TREE;
+    const cls = store.getCurrentClass();
+    const asc = store.getCurrentAscendancy();
+    const clsMeta = tree.classes[cls.id] || {};
+    const activeAscRealName = asc.nameEn;
+
+    const visibleAscNames = new Set((clsMeta.ascendancies || []).map((a) => a.name));
+    if (visibleAscNames.has('Lich')) visibleAscNames.add('Abyssal Lich');
+
+    const allocMainSet = new Set((state.allocatedNodes || []).map(String));
+    const allocAscSet = new Set((state.allocatedAscNodes || []).map(String));
+    const allocAllSet = new Set([...allocMainSet, ...allocAscSet]);
+    const stageMap = getNodeStageMap(state);
+
+    const pointers = store.getActivePointers();
+    const activePointer = pointers[state.treeOptions.tourIndex] || null;
+    const query = (state.treeOptions.searchQuery || '').trim().toLowerCase();
+
+    const bgImg = getClassBgImage(cls.bgFile);
+    const skillsImg = atlasCache.skills;
+    const frameImg = atlasCache.frame;
+    const groupBgImg = atlasCache.groupBg;
+
+    // 1. Background Clear
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0b0908';
+    ctx.fillRect(0, 0, rect.width, rect.height);
+
+    // Subtle radial ambient behind tree
+    const grad = ctx.createRadialGradient(
+      rect.width / 2, rect.height / 2, 20,
+      rect.width / 2, rect.height / 2, Math.max(rect.width, rect.height) * 0.68
+    );
+    grad.addColorStop(0, 'rgba(42, 32, 22, 0.42)');
+    grad.addColorStop(1, 'rgba(11, 9, 8, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, rect.width, rect.height);
+
+    // Enter World Transform
+    ctx.translate(rect.width / 2, rect.height / 2);
+    ctx.scale(cam.scale, cam.scale);
+    ctx.translate(-cam.x, -cam.y);
+
+    // Viewport world culling bounds
+    const halfW = (rect.width / 2) / cam.scale + 500;
+    const halfH = (rect.height / 2) / cam.scale + 500;
+    const minVX = cam.x - halfW;
+    const maxVX = cam.x + halfW;
+    const minVY = cam.y - halfH;
+    const maxVY = cam.y + halfH;
+
+    // 2. Center Group Background + Class Background + Ascendancy Wheel Backgrounds
+    if (groupBgImg && groupBgImg.complete && groupBgImg.naturalWidth) {
+      const sp = tree.sprites.groupBg['BGTree'];
+      if (sp) {
+        ctx.save();
+        ctx.globalAlpha = 0.7;
+        const size = (clsMeta.bgOuterW || 2000) * 2;
+        ctx.drawImage(groupBgImg, sp[0], sp[1], sp[2], sp[3], -size / 2, -size / 2, size, size);
+        ctx.restore();
       }
+    }
 
-      if (n.type === 'notable') {
-        const label = el('text', {
-          x: n.x, y: n.y + 24,
-          'text-anchor': 'middle', fill: isAlloc ? '#f5efe2' : '#9a8f7e',
-          'font-size': '9.5', 'font-weight': isAlloc ? '600' : '400'
-        }, n.nameRu.length > 18 ? n.nameRu.slice(0, 17) + '…' : n.nameRu);
-        g.appendChild(label);
+    if (bgImg && bgImg.complete && bgImg.naturalWidth && cls.bgFile) {
+      const spMap = tree.sprites.classBgs[cls.bgFile] || {};
+      // Class0 center art
+      const sp0 = spMap[clsMeta.bgImage];
+      if (sp0) {
+        ctx.save();
+        ctx.globalAlpha = 0.92;
+        const w = (clsMeta.bgW || 1500) * 2;
+        const h = (clsMeta.bgH || 1500) * 2;
+        ctx.drawImage(bgImg, sp0[0], sp0[1], sp0[2], sp0[3], -w / 2, -h / 2, w, h);
+        ctx.restore();
       }
-
-      g.addEventListener('click', () => {
-        window.POE2.Store.toggleAscendancyNode(n.id);
+      // Class Ascendancy wheels along outer rim
+      (clsMeta.ascendancies || []).forEach((am) => {
+        const spA = spMap[am.bgImage];
+        if (!spA) return;
+        const isCurrentAsc = am.name === activeAscRealName;
+        if (!state.treeOptions.showAscDrawer && !isCurrentAsc) return;
+        ctx.save();
+        ctx.globalAlpha = isCurrentAsc ? 0.92 : 0.35;
+        const w = (am.bgW || 1500) * 2;
+        const h = (am.bgH || 1500) * 2;
+        ctx.drawImage(bgImg, spA[0], spA[1], spA[2], spA[3], am.bgX - w / 2, am.bgY - h / 2, w, h);
+        ctx.restore();
       });
-      g.addEventListener('mouseenter', (evt) => showTooltip(n, evt, 'Восхождение'));
-      g.addEventListener('mousemove', positionTooltip);
-      g.addEventListener('mouseleave', hideTooltip);
-      svg.appendChild(g);
+    }
+
+    // 3. Mastery Cluster Center Artwork (onlyImage nodes, t === 8)
+    if (skillsImg && skillsImg.complete && skillsImg.naturalWidth && cam.scale > 0.045) {
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      for (let i = 0; i < tree.nodes.length; i++) {
+        const n = tree.nodes[i];
+        if (n.t !== 8) continue;
+        if (n.x < minVX || n.x > maxVX || n.y < minVY || n.y > maxVY) continue;
+        const sp = tree.sprites.skills[n.i];
+        if (!sp) continue;
+        const r = 165;
+        ctx.drawImage(skillsImg, sp[0], sp[1], sp[2], sp[3], n.x - r, n.y - r, r * 2, r * 2);
+      }
+      ctx.restore();
+    }
+
+    // 4. Edges Layer (Curved Orbital Arcs + Straight Lines)
+    const edgeOrbMap = {};
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(10, 1.4 / cam.scale);
+    ctx.strokeStyle = '#3b3127';
+
+    for (let i = 0; i < tree.edges.length; i++) {
+      const [idA, idB, orb] = tree.edges[i];
+      const nA = tree.nodeMap[idA];
+      const nB = tree.nodeMap[idB];
+      if (!nA || !nB || nA.t === 8 || nB.t === 8) continue;
+      if (nA.a && !visibleAscNames.has(nA.a)) continue;
+      if (nB.a && !visibleAscNames.has(nB.a)) continue;
+      if (nA.a && nA.a !== activeAscRealName && !state.treeOptions.showAscDrawer) continue;
+
+      const key = idA < idB ? `${idA}_${idB}` : `${idB}_${idA}`;
+      edgeOrbMap[key] = { orb, from: idA };
+
+      if ((nA.x < minVX && nB.x < minVX) || (nA.x > maxVX && nB.x > maxVX) ||
+          (nA.y < minVY && nB.y < minVY) || (nA.y > maxVY && nB.y > maxVY)) continue;
+
+      const bothAlloc = allocAllSet.has(idA) && allocAllSet.has(idB);
+      if (bothAlloc) continue; // drawn in glowing pass below
+
+      drawEdgeSegment(ctx, nA, nB, orb, tree.orbitRadii);
+    }
+
+    // Hover BFS Preview Edges
+    if (hoveredNodeId && hoveredPathIds.size > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#7de0ff';
+      ctx.lineWidth = Math.max(16, 2.5 / cam.scale);
+      ctx.setLineDash([28, 18]);
+      const pathArr = Array.from(hoveredPathIds);
+      const allPreview = new Set([...allocAllSet, ...pathArr]);
+      for (let i = 0; i < tree.edges.length; i++) {
+        const [idA, idB, orb] = tree.edges[i];
+        if (allPreview.has(idA) && allPreview.has(idB) && !(allocAllSet.has(idA) && allocAllSet.has(idB))) {
+          drawEdgeSegment(ctx, tree.nodeMap[idA], tree.nodeMap[idB], orb, tree.orbitRadii);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Allocated Directed Route Edges + Optional Flow Arrows
+    const mainDirEdges = computeDirectedRouteEdges(state.allocatedNodes, cls.startNodeId, tree.mainAdjacency);
+    const ascStartId = clsMeta.ascendancies?.find((a) => a.name === activeAscRealName)?.startNodeId;
+    const ascDirEdges = ascStartId
+      ? computeDirectedRouteEdges(state.allocatedAscNodes, ascStartId, tree.ascAdjacency)
+      : [];
+
+    const allDirEdges = [...mainDirEdges, ...ascDirEdges];
+    allDirEdges.forEach(([fromId, toId]) => {
+      const nA = tree.nodeMap[fromId];
+      const nB = tree.nodeMap[toId];
+      if (!nA || !nB) return;
+      const st = nA.a ? 'acts' : (stageMap[toId] || 'custom');
+      const color = STAGE_COLORS[st] || '#4ec9a0';
+
+      const key = fromId < toId ? `${fromId}_${toId}` : `${toId}_${fromId}`;
+      const info = edgeOrbMap[key];
+      const rawOrb = info ? info.orb : 0;
+      const orb = info && info.from === fromId ? rawOrb : -rawOrb;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(18, 2.8 / cam.scale);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      drawEdgeSegment(ctx, nA, nB, orb, tree.orbitRadii);
+      ctx.restore();
+
+      if (state.treeOptions.showArrows && cam.scale >= 0.04) {
+        const arc = computeOrbitalArc(nA, nB, orb, tree.orbitRadii);
+        if (arc) {
+          const ax = arc.cx + Math.cos(arc.midAngle) * arc.r;
+          const ay = arc.cy + Math.sin(arc.midAngle) * arc.r;
+          drawArrowhead(ctx, ax, ay, arc.tangentAngle, Math.max(26, 5 / cam.scale), color);
+        } else {
+          const ax = nA.x + (nB.x - nA.x) * 0.65;
+          const ay = nA.y + (nB.y - nA.y) * 0.65;
+          const ang = Math.atan2(nB.y - nA.y, nB.x - nA.x);
+          drawArrowhead(ctx, ax, ay, ang, Math.max(26, 5 / cam.scale), color);
+        }
+      }
     });
+
+    // 5. Passive Nodes Layer (Original Icons + Original Frames)
+    const iconsReady = skillsImg && skillsImg.complete && skillsImg.naturalWidth;
+    const framesReady = frameImg && frameImg.complete && frameImg.naturalWidth;
+
+    for (let i = 0; i < tree.nodes.length; i++) {
+      const n = tree.nodes[i];
+      if (n.t === 8) continue;
+      if (n.a && !visibleAscNames.has(n.a)) continue;
+      if (n.a && n.a !== activeAscRealName && !state.treeOptions.showAscDrawer) continue;
+      if (n.x < minVX || n.x > maxVX || n.y < minVY || n.y > maxVY) continue;
+
+      const isAlloc = allocAllSet.has(n.id);
+      const isHovered = n.id === hoveredNodeId || hoveredPathIds.has(n.id);
+      const isOrigin = n.id === String(cls.startNodeId);
+      const geom = getNodeGeometry(n);
+      const resolved = window.POE2.TreeUtils.resolveNodeDisplay(n, cls.realName);
+
+      const isMatch = query && (
+        resolved.name.toLowerCase().includes(query) ||
+        resolved.stats.some((s) => s.toLowerCase().includes(query))
+      );
+      const isActiveTour = activePointer && String(activePointer.nodeId) === n.id;
+
+      // Stage halo for allocated nodes
+      if (isAlloc || isOrigin || isMatch || isActiveTour) {
+        const st = isOrigin ? 'acts' : (n.a ? 'acts' : (stageMap[n.id] || 'custom'));
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, geom.frameR + 12, 0, Math.PI * 2);
+        ctx.strokeStyle = isActiveTour ? '#ffffff' : (isMatch ? '#4ec9a0' : (STAGE_COLORS[st] || '#e8c468'));
+        ctx.lineWidth = isActiveTour || isMatch ? Math.max(14, 2.5 / cam.scale) : Math.max(8, 1.4 / cam.scale);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw circular-clipped original icon from skills.webp
+      if (iconsReady && resolved.icon && n.t !== 3 && n.t !== 4 && n.t !== 5) {
+        const sp = tree.sprites.skills[resolved.icon];
+        if (sp) {
+          ctx.save();
+          ctx.globalAlpha = isAlloc ? 1.0 : (isHovered ? 0.85 : 0.45);
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, geom.iconR, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(
+            skillsImg,
+            sp[0], sp[1], sp[2], sp[3],
+            n.x - geom.iconR, n.y - geom.iconR, geom.iconR * 2, geom.iconR * 2
+          );
+          ctx.restore();
+        }
+      }
+
+      // Draw original frame overlay from frame.webp
+      if (framesReady) {
+        const fKey = getFrameKey(n, isAlloc, isHovered);
+        const fSp = tree.sprites.frames[fKey];
+        if (fSp) {
+          ctx.save();
+          if (!isAlloc && !isHovered && n.t === 0) ctx.globalAlpha = 0.82;
+          ctx.drawImage(
+            frameImg,
+            fSp[0], fSp[1], fSp[2], fSp[3],
+            n.x - geom.frameR, n.y - geom.frameR, geom.frameR * 2, geom.frameR * 2
+          );
+          ctx.restore();
+        }
+      }
+
+      if (isOrigin) {
+        ctx.save();
+        ctx.fillStyle = '#f5efe2';
+        ctx.font = `700 ${Math.round(Math.max(40, 12 / cam.scale))}px Cinzel, serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('СТАРТ', n.x, n.y + geom.frameR + Math.max(44, 14 / cam.scale));
+        ctx.restore();
+      }
+
+      // Keystone & Allocated Notable Labels when zoomed in enough
+      if (cam.scale >= 0.082 && (n.t === 2 || (isAlloc && (n.t === 1 || n.t === 7)) || isMatch)) {
+        ctx.save();
+        const fontSize = Math.round(Math.max(36, 11.5 / cam.scale));
+        ctx.font = `${n.t === 2 ? '700' : '600'} ${fontSize}px ${n.t === 2 ? 'Cinzel, serif' : 'Inter, sans-serif'}`;
+        ctx.textAlign = 'center';
+        const ly = n.y + geom.frameR + fontSize * 1.1;
+        ctx.fillStyle = 'rgba(11, 9, 8, 0.82)';
+        const tw = ctx.measureText(resolved.name).width;
+        ctx.fillRect(n.x - tw / 2 - 14, ly - fontSize * 0.85, tw + 28, fontSize * 1.2);
+        ctx.fillStyle = isAlloc ? '#f5efe2' : '#b7ab97';
+        ctx.fillText(resolved.name, n.x, ly);
+        ctx.restore();
+      }
+    }
+
+    // 6. Numbered Milestone Pointer Callout Badges (screen-consistent scale!)
+    if (state.treeOptions.showPointers && pointers.length > 0) {
+      pointers.forEach((p, idx) => {
+        const node = tree.nodeMap[String(p.nodeId)];
+        if (!node) return;
+        const isCurrent = activePointer && String(activePointer.nodeId) === String(p.nodeId);
+        const dist = Math.hypot(node.x, node.y) || 1;
+        const ux = node.x / dist;
+        const uy = node.y / dist;
+        const offsetWorld = Math.max(240, 56 / cam.scale);
+        const lx = node.x + ux * offsetWorld;
+        const ly = node.y + uy * offsetWorld;
+
+        // Leader dashed line
+        ctx.save();
+        ctx.strokeStyle = isCurrent ? '#ffffff' : '#e8c468';
+        ctx.lineWidth = Math.max(8, 1.8 / cam.scale);
+        ctx.setLineDash([Math.max(18, 4 / cam.scale), Math.max(14, 3 / cam.scale)]);
+        ctx.beginPath();
+        ctx.moveTo(node.x, node.y);
+        ctx.lineTo(lx, ly);
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw crisp screen-space pill via temporary inverse scale
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.scale(1 / cam.scale, 1 / cam.scale);
+
+        const labelText = p.title.length > 26 ? p.title.slice(0, 25) + '…' : p.title;
+        ctx.font = '600 11.5px Inter, sans-serif';
+        const textW = ctx.measureText(labelText).width;
+        const pillW = textW + 38;
+        const pillH = 26;
+        const rx = ux >= 0 ? 0 : -pillW;
+        const ry = -pillH / 2;
+
+        ctx.fillStyle = isCurrent ? '#661c1d' : 'rgba(18, 15, 12, 0.94)';
+        ctx.strokeStyle = isCurrent ? '#f5efe2' : '#c8a25a';
+        ctx.lineWidth = isCurrent ? 2 : 1.3;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, pillW, pillH, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Number circle
+        ctx.fillStyle = '#e8c468';
+        ctx.beginPath();
+        ctx.arc(rx + 14, 0, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#120e0b';
+        ctx.font = '700 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(idx + 1), rx + 14, 0.5);
+
+        ctx.fillStyle = '#f5efe2';
+        ctx.font = '600 11.5px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(labelText, rx + 28, 0.5);
+
+        ctx.restore();
+      });
+    }
+  }
+
+  function screenToWorld(canvas, clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    return {
+      wx: (sx - rect.width / 2) / cam.scale + cam.x,
+      wy: (sy - rect.height / 2) / cam.scale + cam.y
+    };
+  }
+
+  function hitTestNode(wx, wy, state, clsMeta, activeAscRealName) {
+    const tree = window.POE2.PASSIVE_TREE;
+    const visibleAscNames = new Set((clsMeta.ascendancies || []).map((a) => a.name));
+    if (visibleAscNames.has('Lich')) visibleAscNames.add('Abyssal Lich');
+
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < tree.nodes.length; i++) {
+      const n = tree.nodes[i];
+      if (n.t === 8) continue;
+      if (n.a && !visibleAscNames.has(n.a)) continue;
+      if (n.a && n.a !== activeAscRealName && !state.treeOptions.showAscDrawer) continue;
+
+      const geom = getNodeGeometry(n);
+      const hitR = geom.frameR + 18;
+      const d = Math.hypot(wx - n.x, wy - n.y);
+      if (d <= hitR && d < bestDist) {
+        bestDist = d;
+        best = n;
+      }
+    }
+    return best;
   }
 
   window.POE2.TreeView = {
     render(container) {
+      ensureCoreAtlases();
+
       const store = window.POE2.Store;
       const state = store.getState();
       const tree = window.POE2.PASSIVE_TREE;
       const cls = store.getCurrentClass();
       const asc = store.getCurrentAscendancy();
+      const clsMeta = tree.classes[cls.id] || {};
       const pointers = store.getActivePointers();
+      getClassBgImage(cls.bgFile);
 
-      // Center camera on class origin when loading a new build
       const buildSig = `${state.sourceBuildId || state.customBuildId}_${state.classId}_${state.stage}`;
       if (cam.initializedForBuild !== buildSig) {
         cam.initializedForBuild = buildSig;
@@ -222,13 +710,14 @@
 
       const tourIdx = Math.min(Math.max(0, state.treeOptions.tourIndex), Math.max(0, pointers.length - 1));
       const activePointer = pointers[tourIdx] || null;
+      const ascMeta = (clsMeta.ascendancies || []).find((a) => a.name === asc.nameEn);
 
       container.innerHTML = `
         <div class="tree-workspace">
           <!-- Top Tree HUD -->
           <div class="tree-hud-top">
             <div class="tree-hud-group">
-              <input id="tree-search" type="search" class="tree-search-input" placeholder="Поиск пассивки (напр. Giant's Blood)..." value="${state.treeOptions.searchQuery.replace(/"/g, '&quot;')}" />
+              <input id="tree-search" type="search" class="tree-search-input" placeholder="Поиск (напр. Giant's Blood, Life)..." value="${escapeHtml(state.treeOptions.searchQuery)}" />
               <button type="button" id="btn-toggle-arrows" class="toggle-chip ${state.treeOptions.showArrows ? 'is-active' : ''}">
                 ➜ Стрелки маршрута
               </button>
@@ -236,7 +725,7 @@
                 ✦ Указатели этапов
               </button>
               <button type="button" id="btn-toggle-asc" class="toggle-chip ${state.treeOptions.showAscDrawer ? 'is-active' : ''}">
-                ♛ Древо Восхождения (${Math.max(0, state.allocatedAscNodes.length - 1)}/8)
+                ♛ Восхождение (${Math.max(0, (state.allocatedAscNodes || []).length - 1)}/8)
               </button>
             </div>
 
@@ -245,32 +734,41 @@
               <button type="button" id="btn-zoom-out" class="btn btn--sm" title="Отдалить">−</button>
               <button type="button" id="btn-fit-build" class="btn btn--sm btn--secondary">Вместить билд</button>
               <button type="button" id="btn-center-class" class="btn btn--sm">Старт класса</button>
+              <button type="button" id="btn-focus-asc" class="btn btn--sm">Колесо Восх.</button>
               <button type="button" id="btn-clear-tree" class="btn btn--sm btn--danger-ghost">Очистить</button>
             </div>
           </div>
 
-          <!-- Ascendancy Mini-Tree Drawer -->
+          <!-- Real Ascendancy Summary & Order Drawer -->
           <div id="asc-drawer" class="asc-drawer" ${state.treeOptions.showAscDrawer ? '' : 'hidden'}>
             <div class="asc-drawer__header">
               <div>
-                <div style="font-size:11px;color:var(--gold-etched);">Восхождение</div>
-                <strong style="font-family:var(--font-display);font-size:15px;">${asc.nameRu} (${asc.nameEn})</strong>
+                <div style="font-size:11px;color:var(--gold-etched);">Восхождение PoE 2</div>
+                <strong style="font-family:var(--font-display);font-size:15px;">${escapeHtml(asc.nameRu)} (${escapeHtml(asc.nameEn)})</strong>
               </div>
               <button type="button" id="btn-close-asc" class="icon-btn" style="width:26px;height:26px;">✕</button>
             </div>
-            <p style="font-size:11.5px;color:var(--muted-ash);margin-bottom:8px;">${asc.summary}</p>
-            <svg id="asc-mini-svg" class="asc-svg" viewBox="0 0 300 215"></svg>
+            <p style="font-size:11.5px;color:var(--muted-ash);margin-bottom:8px;">${escapeHtml(asc.summary)}</p>
+            <button type="button" id="btn-fly-to-asc" class="btn btn--secondary btn--sm" style="width:100%;margin-bottom:10px;">
+              Перелететь к колесу Восхождения на древе
+            </button>
             <div class="asc-order-list">
-              <div style="font-size:11px;color:var(--gold-etched);font-weight:600;">Порядок взятия по испытаниям (1 → 4):</div>
+              <div style="font-size:11px;color:var(--gold-etched);font-weight:600;margin-bottom:4px;">Порядок взятия по испытаниям (1 → 4):</div>
               ${(state.ascendancyOrder || []).map((id, i) => {
-                const an = asc.tree.nodes.find((x) => x.id === id);
-                return an ? `<div><strong class="text-gold">${i + 1}.</strong> ${an.nameRu} <span class="text-muted">(${an.nameEn})</span></div>` : '';
-              }).join('') || '<div class="text-muted">Кликайте по узлам схемы выше для распределения до 8 очков.</div>'}
+                const an = tree.nodeMap[String(id)];
+                if (!an) return '';
+                return `
+                  <div style="padding:5px 7px;background:var(--bg-input);border:1px solid var(--border-iron);border-radius:4px;cursor:pointer;" data-fly-node="${an.id}">
+                    <div><strong class="text-gold">${i + 1}. ${escapeHtml(an.n)}</strong></div>
+                    <div class="text-muted" style="font-size:11px;">${escapeHtml((an.s || [])[0] || '')}</div>
+                  </div>
+                `;
+              }).join('') || '<div class="text-muted">Откройте колесо Восхождения на древе и кликайте узлы.</div>'}
             </div>
           </div>
 
-          <!-- Interactive SVG Tree -->
-          <svg id="passive-tree-svg" class="tree-svg" aria-label="Интерактивное древо пассивных умений PoE 2"></svg>
+          <!-- High-DPI Canvas -->
+          <canvas id="passive-tree-canvas" class="tree-svg" aria-label="Оригинальное древо пассивных умений Path of Exile 2"></canvas>
 
           <!-- Bottom Legend & Guided Route Tour -->
           <div class="tree-hud-bottom">
@@ -285,10 +783,10 @@
               <div class="tour-card">
                 <div class="tour-card__header">
                   <span class="tour-card__step-badge">Указатель ${tourIdx + 1} из ${pointers.length}</span>
-                  <span class="text-muted" style="font-size:11.5px;">Этап: ${state.stagesSnapshot[state.stage]?.label || ''}</span>
+                  <span class="text-muted" style="font-size:11.5px;">Этап: ${escapeHtml(state.stagesSnapshot[state.stage]?.label || '')}</span>
                 </div>
-                <div class="tour-card__title">${activePointer.title}</div>
-                <div class="tour-card__note">${activePointer.note}</div>
+                <div class="tour-card__title">${escapeHtml(activePointer.title)}</div>
+                <div class="tour-card__note">${escapeHtml(activePointer.note)}</div>
                 <div class="tour-card__controls">
                   <button type="button" id="btn-tour-prev" class="btn btn--sm" ${tourIdx === 0 ? 'disabled' : ''}>◀ Назад</button>
                   <button type="button" id="btn-tour-focus" class="btn btn--sm btn--secondary">Показать узел</button>
@@ -300,24 +798,23 @@
         </div>
       `;
 
-      const svg = container.querySelector('#passive-tree-svg');
-      const ascSvg = container.querySelector('#asc-mini-svg');
-      if (state.treeOptions.showAscDrawer && ascSvg) {
-        renderAscendancySvg(ascSvg, asc, state);
-      }
+      const canvas = container.querySelector('#passive-tree-canvas');
+      redrawCallbacks.clear();
+      redrawCallbacks.add(() => renderCanvasScene(canvas));
 
-      this.drawSvgTree(svg, container, state, tree, cls, pointers, activePointer);
-      this.bindInteractions(container, svg, pointers, activePointer, cls);
+      renderCanvasScene(canvas);
+      this.bindInteractions(container, canvas, pointers, activePointer, cls, asc, clsMeta, ascMeta);
     },
 
-    fitToAllocated(container, doRender = true) {
+    fitToAllocated(container, doDraw = true) {
       const state = window.POE2.Store.getState();
       const tree = window.POE2.PASSIVE_TREE;
       const pts = (state.allocatedNodes || [])
-        .map((id) => tree.nodeMap[id])
+        .map((id) => tree.nodeMap[String(id)])
         .filter(Boolean);
       if (pts.length === 0) {
-        cam.x = 0; cam.y = 0; cam.scale = 0.55;
+        cam.x = 0; cam.y = 0; cam.scale = 0.06;
+        if (doDraw) renderCanvasScene(container.querySelector('#passive-tree-canvas'));
         return;
       }
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -328,348 +825,141 @@
         if (p.y > maxY) maxY = p.y;
       });
       const cx = (minX + maxX) / 2;
-      const cy = (minY + maxY) / 2 - 20;
-      const spanW = Math.max(460, maxX - minX + 420);
-      const spanH = Math.max(460, maxY - minY + 460);
+      const cy = (minY + maxY) / 2 - 260;
+      const spanW = Math.max(3600, maxX - minX + 2600);
+      const spanH = Math.max(3600, maxY - minY + 2600);
       const host = container.querySelector('.tree-workspace') || container;
-      const vw = host.clientWidth || 1000;
-      const vh = host.clientHeight || 680;
+      const vw = host.clientWidth || 1050;
+      const vh = host.clientHeight || 700;
       cam.x = cx;
       cam.y = cy;
-      cam.scale = Math.max(0.4, Math.min(1.15, Math.min(vw / spanW, vh / spanH)));
-      if (doRender) this.updateViewportTransform(container.querySelector('#passive-tree-svg'));
+      cam.scale = Math.max(0.038, Math.min(0.22, Math.min(vw / spanW, vh / spanH)));
+      if (doDraw) renderCanvasScene(container.querySelector('#passive-tree-canvas'));
     },
 
-    panToNode(svg, node) {
-      if (!svg || !node) return;
+    panToNode(canvas, node, zoomLevel = 0.22) {
+      if (!canvas || !node) return;
       cam.x = node.x;
       cam.y = node.y;
-      cam.scale = Math.max(cam.scale, 1.05);
-      this.updateViewportTransform(svg);
+      cam.scale = Math.max(cam.scale, zoomLevel);
+      renderCanvasScene(canvas);
     },
 
-    updateViewportTransform(svg) {
-      if (!svg) return;
-      const rect = svg.getBoundingClientRect();
-      const w = rect.width || 1000;
-      const h = rect.height || 680;
-      const vw = w / cam.scale;
-      const vh = h / cam.scale;
-      svg.setAttribute('viewBox', `${cam.x - vw / 2} ${cam.y - vh / 2} ${vw} ${vh}`);
-    },
-
-    drawSvgTree(svg, container, state, tree, cls, pointers, activePointer) {
-      svg.innerHTML = '';
-      this.updateViewportTransform(svg);
-
-      const allocSet = new Set(state.allocatedNodes);
-      const stageMap = getNodeStageMap(state);
-      const query = state.treeOptions.searchQuery.trim().toLowerCase();
-
-      // Defs for arrow markers and glow filters
-      const defs = el('defs');
-      const mkGold = el('marker', { id: 'arrow-gold', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '5.5', markerHeight: '5.5', orient: 'auto-start-reverse' });
-      mkGold.appendChild(el('path', { d: 'M 0 1.5 L 9 5 L 0 8.5 z', fill: '#e8c468' }));
-      const mkAmber = el('marker', { id: 'arrow-amber', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '5.5', markerHeight: '5.5', orient: 'auto-start-reverse' });
-      mkAmber.appendChild(el('path', { d: 'M 0 1.5 L 9 5 L 0 8.5 z', fill: '#d98236' }));
-      const mkCrimson = el('marker', { id: 'arrow-crimson', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '5.5', markerHeight: '5.5', orient: 'auto-start-reverse' });
-      mkCrimson.appendChild(el('path', { d: 'M 0 1.5 L 9 5 L 0 8.5 z', fill: '#d94b4b' }));
-      const mkTeal = el('marker', { id: 'arrow-teal', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '5.5', markerHeight: '5.5', orient: 'auto-start-reverse' });
-      mkTeal.appendChild(el('path', { d: 'M 0 1.5 L 9 5 L 0 8.5 z', fill: '#4ec9a0' }));
-      defs.appendChild(mkGold);
-      defs.appendChild(mkAmber);
-      defs.appendChild(mkCrimson);
-      defs.appendChild(mkTeal);
-      svg.appendChild(defs);
-
-      // Decorative Backdrop Rings & Sector Labels
-      const bgGroup = el('g', { opacity: '0.55' });
-      [215, 455, 705, 855].forEach((r) => {
-        bgGroup.appendChild(el('circle', {
-          cx: 0, cy: 0, r, fill: 'none', stroke: '#2c241d',
-          'stroke-width': r === 215 ? 2 : 1, 'stroke-dasharray': r === 855 ? '6 8' : ''
-        }));
-      });
-      // Center Wraeclast Compass Emblem
-      bgGroup.appendChild(el('circle', { cx: 0, cy: 0, r: 92, fill: '#14100d', stroke: '#52422e', 'stroke-width': 2 }));
-      bgGroup.appendChild(el('polygon', { points: '0,-68 58,34 -58,34', fill: 'none', stroke: '#6e5636', 'stroke-width': 1.5 }));
-      bgGroup.appendChild(el('polygon', { points: '0,68 58,-34 -58,-34', fill: 'none', stroke: '#6e5636', 'stroke-width': 1.5 }));
-      bgGroup.appendChild(el('text', { x: 0, y: 5, 'text-anchor': 'middle', fill: '#c8a25a', 'font-family': 'Cinzel, serif', 'font-size': '18', 'font-weight': '700' }, 'PoE 2'));
-
-      // Sector headers around perimeter
-      const sectorTitles = [
-        { label: 'ИНТЕЛЛЕКТ · Чародейка / Ведьма', ang: 270, col: '#4a8fd4' },
-        { label: 'ЛОВК / ИНТ · Монах', ang: 330, col: '#48b0c7' },
-        { label: 'ЛОВКОСТЬ · Охотница / Копейщица', ang: 30, col: '#4da66b' },
-        { label: 'СИЛА / ЛОВК · Наёмник', ang: 90, col: '#d98236' },
-        { label: 'СИЛА · Воин', ang: 150, col: '#d9534f' },
-        { label: 'СИЛА / ИНТ · Друид', ang: 210, col: '#c79a48' }
-      ];
-      sectorTitles.forEach((st) => {
-        const rad = (st.ang * Math.PI) / 180;
-        const x = Math.cos(rad) * 950;
-        const y = Math.sin(rad) * 950;
-        bgGroup.appendChild(el('text', {
-          x, y, 'text-anchor': 'middle', fill: st.col,
-          'font-size': '14', 'font-weight': '700', opacity: '0.85'
-        }, st.label));
-      });
-      svg.appendChild(bgGroup);
-
-      // Base Inactive Edges
-      const edgesGroup = el('g');
-      tree.edges.forEach(([a, b]) => {
-        const na = tree.nodeMap[a];
-        const nb = tree.nodeMap[b];
-        if (!na || !nb) return;
-        const bothAlloc = allocSet.has(a) && allocSet.has(b);
-        edgesGroup.appendChild(el('line', {
-          x1: na.x, y1: na.y, x2: nb.x, y2: nb.y,
-          stroke: bothAlloc ? 'rgba(200,162,90,0.45)' : '#2b241d',
-          'stroke-width': bothAlloc ? 4 : 2
-        }));
-      });
-      svg.appendChild(edgesGroup);
-
-      // Directed Route Arrows Layer
-      if (state.treeOptions.showArrows) {
-        const routeGroup = el('g');
-        const dirEdges = computeDirectedRouteEdges(state.allocatedNodes, cls.startNodeId, tree.adjacency);
-        dirEdges.forEach(([fromId, toId]) => {
-          const a = tree.nodeMap[fromId];
-          const b = tree.nodeMap[toId];
-          if (!a || !b) return;
-          const st = stageMap[toId];
-          let color = '#4ec9a0';
-          let marker = 'url(#arrow-teal)';
-          if (st === 'acts') { color = '#e8c468'; marker = 'url(#arrow-gold)'; }
-          else if (st === 'cruel') { color = '#d98236'; marker = 'url(#arrow-amber)'; }
-          else if (st === 'endgame') { color = '#d94b4b'; marker = 'url(#arrow-crimson)'; }
-
-          // Shorten line end slightly so arrowhead touches edge of target node cleanly
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const len = Math.hypot(dx, dy) || 1;
-          const targetRadius = b.type === 'keystone' ? 25 : b.type === 'notable' ? 19 : 13;
-          const ex = b.x - (dx / len) * targetRadius;
-          const ey = b.y - (dy / len) * targetRadius;
-
-          routeGroup.appendChild(el('line', {
-            x1: a.x, y1: a.y, x2: ex, y2: ey,
-            stroke: color,
-            'stroke-width': 3.5,
-            'class': 'route-edge-flow',
-            'marker-end': marker
-          }));
-        });
-        svg.appendChild(routeGroup);
-      }
-
-      // Nodes Layer
-      const nodesGroup = el('g');
-      const pointerByNode = {};
-      pointers.forEach((p, idx) => {
-        pointerByNode[p.nodeId] = { ...p, idx: idx + 1 };
-      });
-
-      tree.nodes.forEach((node) => {
-        const isAlloc = allocSet.has(node.id);
-        const isOrigin = node.id === cls.startNodeId;
-        const st = stageMap[node.id];
-        const isMatch = query && (
-          node.nameRu.toLowerCase().includes(query) ||
-          node.nameEn.toLowerCase().includes(query) ||
-          node.desc.toLowerCase().includes(query)
-        );
-        const isActiveTourNode = activePointer && activePointer.nodeId === node.id;
-
-        const r = node.type === 'keystone' ? 22
-          : node.type === 'origin' ? 20
-          : node.type === 'notable' ? 15
-          : node.type === 'jewel' ? 14
-          : 9.5;
-
-        let strokeColor = ATTR_COLORS[node.attr] || '#7c6e5d';
-        let fillColor = '#171310';
-        if (isAlloc) {
-          if (st === 'acts') { strokeColor = '#e8c468'; fillColor = '#4d3a15'; }
-          else if (st === 'cruel') { strokeColor = '#d98236'; fillColor = '#4c2810'; }
-          else if (st === 'endgame') { strokeColor = '#d94b4b'; fillColor = '#4c1618'; }
-          else { strokeColor = '#4ec9a0'; fillColor = '#143d30'; }
-        }
-
-        const g = el('g', { style: 'cursor:pointer' });
-
-        if (isMatch || isActiveTourNode) {
-          g.appendChild(el('circle', {
-            cx: node.x, cy: node.y, r: r + 10,
-            fill: 'none',
-            stroke: isActiveTourNode ? '#f5efe2' : '#4ec9a0',
-            'stroke-width': 2.5,
-            'stroke-dasharray': '4 3'
-          }));
-        }
-
-        if (node.type === 'jewel') {
-          g.appendChild(el('polygon', {
-            points: `${node.x},${node.y - r} ${node.x + r},${node.y} ${node.x},${node.y + r} ${node.x - r},${node.y}`,
-            fill: fillColor, stroke: strokeColor, 'stroke-width': isAlloc ? 3 : 1.8
-          }));
-        } else {
-          g.appendChild(el('circle', {
-            cx: node.x, cy: node.y, r,
-            fill: fillColor,
-            stroke: isOrigin ? '#f5efe2' : strokeColor,
-            'stroke-width': isAlloc || node.type === 'keystone' ? 3 : 1.6
-          }));
-        }
-
-        if (node.type === 'keystone' || node.type === 'origin') {
-          g.appendChild(el('circle', {
-            cx: node.x, cy: node.y, r: r - 5,
-            fill: 'none', stroke: strokeColor, 'stroke-width': 1, opacity: '0.65'
-          }));
-        }
-
-        // Labels for Keystones & Allocated Notables
-        if (node.type === 'keystone' || (node.type === 'notable' && (isAlloc || isMatch))) {
-          g.appendChild(el('text', {
-            x: node.x, y: node.y + r + 15,
-            'text-anchor': 'middle',
-            fill: isAlloc ? '#f5efe2' : '#a89c8a',
-            'font-size': node.type === 'keystone' ? '12.5' : '11',
-            'font-weight': isAlloc ? '700' : '500',
-            'font-family': node.type === 'keystone' ? 'Cinzel, serif' : 'Inter, sans-serif'
-          }, node.nameRu));
-        }
-
-        if (isOrigin) {
-          g.appendChild(el('text', {
-            x: node.x, y: node.y + 4,
-            'text-anchor': 'middle', fill: '#f5efe2',
-            'font-size': '10', 'font-weight': '700'
-          }, 'СТАРТ'));
-        }
-
-        g.addEventListener('click', (evt) => {
-          evt.stopPropagation();
-          store.togglePassiveNode(node.id);
-        });
-        g.addEventListener('mouseenter', (evt) => {
-          const stName = st === 'acts' ? 'Акты 1–3' : st === 'cruel' ? 'Жестокий' : st === 'endgame' ? 'Эндгейм' : '';
-          showTooltip(node, evt, stName);
-        });
-        g.addEventListener('mousemove', positionTooltip);
-        g.addEventListener('mouseleave', hideTooltip);
-
-        nodesGroup.appendChild(g);
-      });
-      svg.appendChild(nodesGroup);
-
-      // Milestone Pointers & Callout Schematics Layer
-      if (state.treeOptions.showPointers && pointers.length > 0) {
-        const ptrGroup = el('g');
-        pointers.forEach((p, idx) => {
-          const node = tree.nodeMap[p.nodeId];
-          if (!node) return;
-          const isCurrent = activePointer && activePointer.nodeId === p.nodeId;
-          const dist = Math.hypot(node.x, node.y) || 1;
-          const ux = node.x / dist;
-          const uy = node.y / dist;
-          const lx = node.x + ux * 68;
-          const ly = node.y + uy * 68;
-
-          // Callout leader line
-          ptrGroup.appendChild(el('line', {
-            x1: node.x, y1: node.y, x2: lx, y2: ly,
-            stroke: isCurrent ? '#f5efe2' : '#e8c468',
-            'stroke-width': isCurrent ? 2.2 : 1.5,
-            'stroke-dasharray': '3 3'
-          }));
-
-          // Floating callout pill
-          const boxW = Math.min(200, p.title.length * 7.2 + 34);
-          const boxX = ux >= 0 ? lx : lx - boxW;
-          const boxY = ly - 14;
-          const gPtr = el('g', { style: 'cursor:pointer' });
-
-          gPtr.appendChild(el('rect', {
-            x: boxX, y: boxY, width: boxW, height: 26, rx: 4,
-            fill: isCurrent ? '#661c1d' : 'rgba(20, 16, 13, 0.94)',
-            stroke: isCurrent ? '#f5efe2' : '#c8a25a',
-            'stroke-width': isCurrent ? 2 : 1.3
-          }));
-
-          // Number badge circle
-          gPtr.appendChild(el('circle', {
-            cx: boxX + 14, cy: boxY + 13, r: 9,
-            fill: '#e8c468'
-          }));
-          gPtr.appendChild(el('text', {
-            x: boxX + 14, y: boxY + 17,
-            'text-anchor': 'middle', fill: '#120e0b',
-            'font-size': '11', 'font-weight': '700'
-          }, String(idx + 1)));
-
-          gPtr.appendChild(el('text', {
-            x: boxX + 28, y: boxY + 17,
-            fill: '#f5efe2', 'font-size': '11', 'font-weight': '600'
-          }, p.title.length > 23 ? p.title.slice(0, 22) + '…' : p.title));
-
-          gPtr.addEventListener('click', (evt) => {
-            evt.stopPropagation();
-            store.setTreeOption('tourIndex', idx);
-            this.panToNode(svg, node);
-          });
-
-          ptrGroup.appendChild(gPtr);
-        });
-        svg.appendChild(ptrGroup);
-      }
-    },
-
-    bindInteractions(container, svg, pointers, activePointer, cls) {
+    bindInteractions(container, canvas, pointers, activePointer, cls, asc, clsMeta, ascMeta) {
       const store = window.POE2.Store;
       const tree = window.POE2.PASSIVE_TREE;
+      const stageMap = getNodeStageMap(store.getState());
 
-      // Pan & Zoom
       let dragging = false;
+      let movedDist = 0;
       let startClientX = 0;
       let startClientY = 0;
       let startCamX = 0;
       let startCamY = 0;
 
-      svg.addEventListener('mousedown', (evt) => {
+      canvas.addEventListener('mousedown', (evt) => {
         if (evt.button !== 0) return;
         dragging = true;
+        movedDist = 0;
         startClientX = evt.clientX;
         startClientY = evt.clientY;
         startCamX = cam.x;
         startCamY = cam.y;
-        svg.classList.add('is-panning');
+        canvas.classList.add('is-panning');
       });
 
       window.addEventListener('mousemove', (evt) => {
-        if (!dragging) return;
-        const dx = (evt.clientX - startClientX) / cam.scale;
-        const dy = (evt.clientY - startClientY) / cam.scale;
-        cam.x = startCamX - dx;
-        cam.y = startCamY - dy;
-        this.updateViewportTransform(svg);
+        if (dragging) {
+          const dx = evt.clientX - startClientX;
+          const dy = evt.clientY - startClientY;
+          movedDist = Math.hypot(dx, dy);
+          cam.x = startCamX - dx / cam.scale;
+          cam.y = startCamY - dy / cam.scale;
+          renderCanvasScene(canvas);
+        }
       });
 
       window.addEventListener('mouseup', () => {
         if (dragging) {
           dragging = false;
-          svg.classList.remove('is-panning');
+          canvas.classList.remove('is-panning');
         }
       });
 
-      svg.addEventListener('wheel', (evt) => {
+      canvas.addEventListener('mousemove', (evt) => {
+        if (dragging) {
+          hideTooltip();
+          return;
+        }
+        const { wx, wy } = screenToWorld(canvas, evt.clientX, evt.clientY);
+        const state = store.getState();
+        const hit = hitTestNode(wx, wy, state, clsMeta, asc.nameEn);
+        const nextId = hit ? hit.id : null;
+
+        if (nextId !== hoveredNodeId) {
+          hoveredNodeId = nextId;
+          hoveredPathIds.clear();
+          if (hit) {
+            const isAscNode = Boolean(hit.a);
+            const allocSet = new Set((isAscNode ? state.allocatedAscNodes : state.allocatedNodes).map(String));
+            if (!allocSet.has(hit.id)) {
+              const origin = isAscNode ? (ascMeta ? ascMeta.startNodeId : hit.id) : cls.startNodeId;
+              const p = window.POE2.TreeUtils.findShortestPath(
+                origin, hit.id, allocSet, isAscNode ? 'asc' : 'main', asc.nameEn
+              );
+              p.forEach((id) => hoveredPathIds.add(id));
+            }
+          }
+          renderCanvasScene(canvas);
+        }
+
+        if (hit) {
+          canvas.style.cursor = 'pointer';
+          const isAscNode = Boolean(hit.a);
+          const allocSet = new Set((isAscNode ? state.allocatedAscNodes : state.allocatedNodes).map(String));
+          const isAlloc = allocSet.has(hit.id);
+          const st = stageMap[hit.id];
+          const stName = st === 'acts' ? 'Акты 1–3' : st === 'cruel' ? 'Жестокий' : st === 'endgame' ? 'Эндгейм' : '';
+          showTooltip(hit, evt, stName, cls.realName, hoveredPathIds.size, isAlloc);
+        } else {
+          canvas.style.cursor = dragging ? 'grabbing' : 'grab';
+          hideTooltip();
+        }
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        hoveredNodeId = null;
+        hoveredPathIds.clear();
+        hideTooltip();
+        renderCanvasScene(canvas);
+      });
+
+      canvas.addEventListener('click', (evt) => {
+        if (movedDist > 5) return; // ignore pan release
+        const { wx, wy } = screenToWorld(canvas, evt.clientX, evt.clientY);
+        const hit = hitTestNode(wx, wy, store.getState(), clsMeta, asc.nameEn);
+        if (!hit) return;
+        if (hit.a) {
+          store.toggleAscendancyNode(hit.id);
+        } else {
+          store.togglePassiveNode(hit.id);
+        }
+      });
+
+      canvas.addEventListener('wheel', (evt) => {
         evt.preventDefault();
-        const factor = evt.deltaY < 0 ? 1.14 : 0.88;
-        cam.scale = Math.max(0.35, Math.min(2.4, cam.scale * factor));
-        this.updateViewportTransform(svg);
+        const rect = canvas.getBoundingClientRect();
+        const mx = evt.clientX - rect.left;
+        const my = evt.clientY - rect.top;
+        const beforeX = (mx - rect.width / 2) / cam.scale + cam.x;
+        const beforeY = (my - rect.height / 2) / cam.scale + cam.y;
+
+        const factor = evt.deltaY < 0 ? 1.16 : 0.86;
+        cam.scale = Math.max(0.032, Math.min(0.48, cam.scale * factor));
+
+        cam.x = beforeX - (mx - rect.width / 2) / cam.scale;
+        cam.y = beforeY - (my - rect.height / 2) / cam.scale;
+        renderCanvasScene(canvas);
       }, { passive: false });
 
       // Search Input
@@ -678,15 +968,18 @@
         searchInput.addEventListener('input', (e) => {
           const val = e.target.value;
           store.getState().treeOptions.searchQuery = val;
-          // Redraw without losing input focus
-          const state = store.getState();
-          const ptrs = store.getActivePointers();
-          const actPtr = ptrs[state.treeOptions.tourIndex] || null;
-          this.drawSvgTree(svg, container, state, tree, cls, ptrs, actPtr);
-          const q = val.trim().toLowerCase();
-          if (q.length >= 3) {
-            const found = tree.nodes.find((n) => n.nameRu.toLowerCase().includes(q) || n.nameEn.toLowerCase().includes(q));
-            if (found) this.panToNode(svg, found);
+          renderCanvasScene(canvas);
+        });
+        searchInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            const q = e.target.value.trim().toLowerCase();
+            if (!q) return;
+            const found = tree.nodes.find((n) => {
+              if (n.t === 8) return false;
+              const r = window.POE2.TreeUtils.resolveNodeDisplay(n, cls.realName);
+              return r.name.toLowerCase().includes(q) || r.stats.some((s) => s.toLowerCase().includes(q));
+            });
+            if (found) this.panToNode(canvas, found, 0.2);
           }
         });
       }
@@ -705,22 +998,39 @@
         store.setTreeOption('showAscDrawer', false);
       });
 
-      // Zoom / Fit Controls
+      // Zoom / Camera Controls
       container.querySelector('#btn-zoom-in')?.addEventListener('click', () => {
-        cam.scale = Math.min(2.4, cam.scale * 1.2);
-        this.updateViewportTransform(svg);
+        cam.scale = Math.min(0.48, cam.scale * 1.25);
+        renderCanvasScene(canvas);
       });
       container.querySelector('#btn-zoom-out')?.addEventListener('click', () => {
-        cam.scale = Math.max(0.35, cam.scale / 1.2);
-        this.updateViewportTransform(svg);
+        cam.scale = Math.max(0.032, cam.scale / 1.25);
+        renderCanvasScene(canvas);
       });
       container.querySelector('#btn-fit-build')?.addEventListener('click', () => {
         this.fitToAllocated(container, true);
       });
       container.querySelector('#btn-center-class')?.addEventListener('click', () => {
-        const origin = tree.nodeMap[cls.startNodeId];
-        this.panToNode(svg, origin);
+        const origin = tree.nodeMap[String(cls.startNodeId)];
+        this.panToNode(canvas, origin, 0.16);
       });
+      const flyToAsc = () => {
+        if (!ascMeta) return;
+        cam.x = ascMeta.cx;
+        cam.y = ascMeta.cy;
+        cam.scale = 0.24;
+        renderCanvasScene(canvas);
+      };
+      container.querySelector('#btn-focus-asc')?.addEventListener('click', flyToAsc);
+      container.querySelector('#btn-fly-to-asc')?.addEventListener('click', flyToAsc);
+
+      container.querySelectorAll('[data-fly-node]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const target = tree.nodeMap[String(el.getAttribute('data-fly-node'))];
+          if (target) this.panToNode(canvas, target, 0.26);
+        });
+      });
+
       container.querySelector('#btn-clear-tree')?.addEventListener('click', () => {
         store.resetTreeToOrigin();
       });
@@ -729,18 +1039,18 @@
       container.querySelector('#btn-tour-prev')?.addEventListener('click', () => {
         const nextIdx = Math.max(0, store.getState().treeOptions.tourIndex - 1);
         store.setTreeOption('tourIndex', nextIdx);
-        const target = pointers[nextIdx] && tree.nodeMap[pointers[nextIdx].nodeId];
-        if (target) this.panToNode(svg, target);
+        const target = pointers[nextIdx] && tree.nodeMap[String(pointers[nextIdx].nodeId)];
+        if (target) this.panToNode(canvas, target, 0.2);
       });
       container.querySelector('#btn-tour-next')?.addEventListener('click', () => {
         const nextIdx = Math.min(pointers.length - 1, store.getState().treeOptions.tourIndex + 1);
         store.setTreeOption('tourIndex', nextIdx);
-        const target = pointers[nextIdx] && tree.nodeMap[pointers[nextIdx].nodeId];
-        if (target) this.panToNode(svg, target);
+        const target = pointers[nextIdx] && tree.nodeMap[String(pointers[nextIdx].nodeId)];
+        if (target) this.panToNode(canvas, target, 0.2);
       });
       container.querySelector('#btn-tour-focus')?.addEventListener('click', () => {
-        if (activePointer && tree.nodeMap[activePointer.nodeId]) {
-          this.panToNode(svg, tree.nodeMap[activePointer.nodeId]);
+        if (activePointer && tree.nodeMap[String(activePointer.nodeId)]) {
+          this.panToNode(canvas, tree.nodeMap[String(activePointer.nodeId)], 0.22);
         }
       });
     }

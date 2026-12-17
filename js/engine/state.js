@@ -15,41 +15,17 @@
     return classObj.ascendancies.find((a) => a.id === ascId) || classObj.ascendancies[0];
   }
 
-  function expandAscAllocation(ascObj, notableOrder) {
-    if (!ascObj || !ascObj.tree) return [];
-    const ids = new Set([`${ascObj.id}_start`]);
-    const adj = {};
-    ascObj.tree.nodes.forEach((n) => { adj[n.id] = []; });
-    ascObj.tree.edges.forEach(([a, b]) => {
-      if (adj[a]) adj[a].push(b);
-      if (adj[b]) adj[b].push(a);
-    });
-    // BFS from start to each notable in notableOrder
-    (notableOrder || []).forEach((targetId) => {
-      if (!adj[targetId] || ids.has(targetId)) return;
-      const q = Array.from(ids);
-      const seen = new Set(q);
-      const parent = {};
-      while (q.length) {
-        const cur = q.shift();
-        if (cur === targetId) {
-          let p = targetId;
-          while (p && !ids.has(p)) {
-            ids.add(p);
-            p = parent[p];
-          }
-          break;
-        }
-        (adj[cur] || []).forEach((nb) => {
-          if (!seen.has(nb)) {
-            seen.add(nb);
-            parent[nb] = cur;
-            q.push(nb);
-          }
-        });
-      }
-    });
-    return Array.from(ids);
+  function getRealAscStartId(classObj, ascObj) {
+    const clsMeta = window.POE2.PASSIVE_TREE?.classes?.[classObj.id];
+    const ascMeta = clsMeta?.ascendancies?.find((a) => a.name === ascObj.nameEn);
+    return ascMeta ? String(ascMeta.startNodeId) : `${ascObj.id}_start`;
+  }
+
+  function getBuildAscAllocation(cls, asc, buildObj) {
+    if (buildObj && Array.isArray(buildObj.ascAllocated) && buildObj.ascAllocated.length) {
+      return buildObj.ascAllocated.map(String);
+    }
+    return [getRealAscStartId(cls, asc)];
   }
 
   function loadSavedBuilds() {
@@ -86,8 +62,8 @@
       title: firstBuild.title,
       classId: cls.id,
       ascendancyId: asc.id,
-      allocatedNodes: deepClone(firstBuild.stages.endgame.nodes),
-      allocatedAscNodes: expandAscAllocation(asc, firstBuild.ascendancyOrder),
+      allocatedNodes: deepClone(firstBuild.stages.endgame.nodes).map(String),
+      allocatedAscNodes: getBuildAscAllocation(cls, asc, firstBuild),
       ascendancyOrder: deepClone(firstBuild.ascendancyOrder),
       skills: deepClone(firstBuild.skills),
       rotation: deepClone(firstBuild.rotation),
@@ -151,8 +127,19 @@
     },
 
     getActivePointers() {
-      const st = state.stagesSnapshot && state.stagesSnapshot[state.stage];
-      return st && Array.isArray(st.pointers) ? st.pointers : [];
+      const snap = state.stagesSnapshot || {};
+      const order = state.stage === 'acts'
+        ? ['acts']
+        : state.stage === 'cruel'
+          ? ['acts', 'cruel']
+          : ['acts', 'cruel', 'endgame'];
+      const combined = [];
+      order.forEach((k) => {
+        if (snap[k] && Array.isArray(snap[k].pointers)) {
+          snap[k].pointers.forEach((p) => combined.push(p));
+        }
+      });
+      return combined;
     },
 
     setActiveTab(tab) {
@@ -184,9 +171,9 @@
       state.classId = cls.id;
       state.ascendancyId = asc.id;
       state.stagesSnapshot = deepClone(b.stages);
-      state.allocatedNodes = deepClone(b.stages.endgame.nodes);
-      state.ascendancyOrder = deepClone(b.ascendancyOrder);
-      state.allocatedAscNodes = expandAscAllocation(asc, b.ascendancyOrder);
+      state.allocatedNodes = deepClone(b.stages.endgame.nodes).map(String);
+      state.ascendancyOrder = deepClone(b.ascendancyOrder || []);
+      state.allocatedAscNodes = getBuildAscAllocation(cls, asc, b);
       state.skills = deepClone(b.skills);
       state.rotation = deepClone(b.rotation);
       state.gear = deepClone(b.gear);
@@ -246,8 +233,8 @@
       this.ensureCustomMode();
       state.classId = cls.id;
       state.ascendancyId = firstAsc.id;
-      state.allocatedNodes = [cls.startNodeId];
-      state.allocatedAscNodes = [`${firstAsc.id}_start`];
+      state.allocatedNodes = [String(cls.startNodeId)];
+      state.allocatedAscNodes = [getRealAscStartId(cls, firstAsc)];
       state.ascendancyOrder = [];
       notify('classChanged');
     },
@@ -264,33 +251,34 @@
       }
       this.ensureCustomMode();
       state.ascendancyId = asc.id;
-      state.allocatedAscNodes = [`${asc.id}_start`];
+      state.allocatedAscNodes = [getRealAscStartId(cls, asc)];
       state.ascendancyOrder = [];
       notify('ascChanged');
     },
 
     togglePassiveNode(nodeId) {
       const cls = this.getCurrentClass();
-      const originId = cls.startNodeId;
-      const node = window.POE2.PASSIVE_TREE.nodeMap[nodeId];
-      if (!node) return;
-      if (nodeId === originId) return; // origin is locked
+      const originId = String(cls.startNodeId);
+      const sid = String(nodeId);
+      const node = window.POE2.PASSIVE_TREE.nodeMap[sid];
+      if (!node || node.t === 8 || node.a) return;
+      if (sid === originId) return; // origin is locked
 
       this.ensureCustomMode();
-      const set = new Set(state.allocatedNodes);
+      const set = new Set(state.allocatedNodes.map(String));
 
-      if (set.has(nodeId)) {
-        set.delete(nodeId);
-        state.allocatedNodes = window.POE2.TreeUtils.pruneDisconnected(Array.from(set), originId);
+      if (set.has(sid)) {
+        set.delete(sid);
+        state.allocatedNodes = window.POE2.TreeUtils.pruneDisconnected(Array.from(set), originId, 'main');
       } else {
-        const path = window.POE2.TreeUtils.findShortestPath(originId, nodeId, set);
+        const path = window.POE2.TreeUtils.findShortestPath(originId, sid, set, 'main');
         if (path.length > 0) {
-          const maxNodes = window.POE2.PASSIVE_TREE.maxPassives + 1; // +1 for origin
+          const maxNodes = window.POE2.PASSIVE_TREE.maxPassives + 1;
           if (set.size + path.length > maxNodes) {
             window.POE2.showToast(`Достигнут лимит очков (${window.POE2.PASSIVE_TREE.maxPassives}). Сбросьте лишние узлы.`);
             return;
           }
-          path.forEach((id) => set.add(id));
+          path.forEach((id) => set.add(String(id)));
           state.allocatedNodes = Array.from(set);
         }
       }
@@ -298,65 +286,30 @@
     },
 
     toggleAscendancyNode(ascNodeId) {
+      const cls = this.getCurrentClass();
       const asc = this.getCurrentAscendancy();
-      if (!asc || !asc.tree) return;
-      const startId = `${asc.id}_start`;
-      if (ascNodeId === startId) return;
+      const startId = getRealAscStartId(cls, asc);
+      const sid = String(ascNodeId);
+      const node = window.POE2.PASSIVE_TREE.nodeMap[sid];
+      if (!node || sid === startId || node.a !== asc.nameEn) return;
 
       this.ensureCustomMode();
-      const set = new Set(state.allocatedAscNodes);
-      const adj = {};
-      asc.tree.nodes.forEach((n) => { adj[n.id] = []; });
-      asc.tree.edges.forEach(([a, b]) => {
-        adj[a].push(b);
-        adj[b].push(a);
-      });
+      const set = new Set(state.allocatedAscNodes.map(String));
+      if (!set.has(startId)) set.add(startId);
 
-      if (set.has(ascNodeId)) {
-        set.delete(ascNodeId);
-        // prune disconnected from startId
-        const keep = new Set([startId]);
-        const q = [startId];
-        while (q.length) {
-          const c = q.shift();
-          (adj[c] || []).forEach((nb) => {
-            if (set.has(nb) && !keep.has(nb)) {
-              keep.add(nb);
-              q.push(nb);
-            }
-          });
-        }
-        state.allocatedAscNodes = Array.from(keep);
+      if (set.has(sid)) {
+        set.delete(sid);
+        state.allocatedAscNodes = window.POE2.TreeUtils.pruneDisconnected(Array.from(set), startId, 'asc');
       } else {
-        // BFS from allocated to target
-        const q = Array.from(set);
-        const seen = new Set(q);
-        const parent = {};
-        while (q.length) {
-          const c = q.shift();
-          if (c === ascNodeId) {
-            const path = [];
-            let p = ascNodeId;
-            while (p && !set.has(p)) {
-              path.unshift(p);
-              p = parent[p];
-            }
-            const usedPts = Math.max(0, set.size - 1);
-            if (usedPts + path.length > 8) {
-              window.POE2.showToast('Максимум 8 очков Восхождения.');
-              return;
-            }
-            path.forEach((id) => set.add(id));
-            state.allocatedAscNodes = Array.from(set);
-            break;
+        const path = window.POE2.TreeUtils.findShortestPath(startId, sid, set, 'asc', asc.nameEn);
+        if (path.length > 0) {
+          const usedPts = Math.max(0, set.size - 1);
+          if (usedPts + path.length > 8) {
+            window.POE2.showToast('Максимум 8 очков Восхождения.');
+            return;
           }
-          (adj[c] || []).forEach((nb) => {
-            if (!seen.has(nb)) {
-              seen.add(nb);
-              parent[nb] = c;
-              q.push(nb);
-            }
-          });
+          path.forEach((id) => set.add(String(id)));
+          state.allocatedAscNodes = Array.from(set);
         }
       }
       notify('ascChanged');

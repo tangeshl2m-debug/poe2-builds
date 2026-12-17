@@ -1413,6 +1413,245 @@
       pros: ['Необычная механика предсказания и дублирования чар', 'Торнадо продолжают наносить урон, пока вы уворачиваетесь', 'Высокие криты без больших вложений'],
       cons: ['Эффективность зависит от правильного совмещения Торнадо и Шторма'],
       levelingNotes: 'Подбирайте в пассивках длительность и область действия — чем дольше живёт Торнадо, тем больше штормов он успеет впитать.'
+    },
+
+    // =========================================================
+    // 17. DUELIST — MASTER AT ARMS
+    // =========================================================
+    {
+      id: 'duelist_master_whirlwind',
+      classId: 'duelist',
+      ascendancyId: 'master_at_arms',
+      title: 'Вихревой Разрез и Кровотечение',
+      subtitle: 'Скоростной мечник с вихрем клинков, кровотечением и шквалом выпадов',
+      tier: 'S',
+      tags: ['Быстрый фарм', 'Ближний бой', 'Кровотечение'],
+      description: 'Динамичный билд Дуэлянта: Вихревой разрез наращивает ураганный радиус при движении, а Шквал клинков и Багровый натиск разрывают боссов глубоким кровотечением.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'whirling_slash', role: 'Зачистка карт', weaponSet: 'I', supports: ['martial_tempo', 'magnified_effect', 'brutality', 'heft', 'rage_sup'] },
+          { gemId: 'blade_flurry', role: 'Урон по боссу', weaponSet: 'I', supports: ['concentrated_effect', 'martial_tempo', 'brutality', 'supercritical', 'close_combat'] },
+          { gemId: 'rake', role: 'Мобильность + Кровоток', weaponSet: 'I', supports: ['heft', 'overpower'] }
+        ],
+        spiritGems: [
+          { gemId: 'wind_dancer', supports: ['cannibalism'] },
+          { gemId: 'herald_of_ash', supports: [] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Вихревой разрез (Whirling Slash)', detail: 'Кружим по пачкам монстров с максимальной скоростью атаки и областью.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Рассечение -> Шквал клинков', detail: 'Накладываем глубокое кровотечение и взрываем 6 стадий Шквала клинков.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Элитные парные мечи / топоры', affixes: ['+% Физический урон', '+Плоский физ. урон', '+Скорость атаки и Крит'] },
+        { slot: 'Вторая рука', item: 'Второй меч (парное оружие)', affixes: ['+% Физический урон', '+Скорость атаки', '+Шанс крита'] },
+        { slot: 'Шлем', item: 'Armour/Evasion Helm', affixes: ['+Здоровье', '+Меткость', '+Резисты'] },
+        { slot: 'Доспех', item: 'Armour/Evasion Brigandine', affixes: ['+Здоровье', '+Уклонение и Броня', '+Дух'] },
+        { slot: 'Перчатки', item: 'Hybrid Gloves', affixes: ['+Скорость атаки', '+Плоский физ. урон', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Swift Greaves', affixes: ['+30% Скорость бега', '+Здоровье', '+Резисты'] },
+        { slot: 'Пояс', item: 'Heavy Belt', affixes: ['+Сила', '+Макс. здоровье', '+Резисты'] },
+        { slot: 'Амулет', item: 'Jade / Amber Amulet', affixes: ['+Уровень умений ближнего боя', '+Дух', '+Шанс крита'] },
+        { slot: 'Кольца', item: 'Iron / Steel Rings', affixes: ['+Плоский физ. урон', '+Похищение здоровья/маны', '+Здоровье'] },
+        { slot: 'Флаконы и Обереги', item: 'Life Flask + Stone Charm', affixes: ['Мгновенное лечение', 'Иммунитет к оглушению'] }
+      ],
+      pros: ['Очень быстрый темп игры и плавная зачистка в движении', 'Сильный урон по боссам через кровотечение и криты'],
+      cons: ['Зависит от хороших физических клинков'],
+      levelingNotes: 'Держите в приоритете скорость атаки и плоский физический урон на мечах и кольцах.'
+    },
+
+    // =========================================================
+    // 18. DUELIST — KNIGHT
+    // =========================================================
+    {
+      id: 'duelist_knight_parry',
+      classId: 'duelist',
+      ascendancyId: 'knight',
+      title: 'Рыцарский Бастион и Контратака',
+      subtitle: 'Высокий блок щитом, Скользящие удары и сокрушительный Ответный выпад',
+      tier: 'A',
+      tags: ['Танк', 'Ближний бой', 'Босс-киллер'],
+      description: 'Надёжный дуэлянт-щитовик: вы провоцируете удары боссов, отражаете их щитом и наказываете мощнейшим Ответным выпадом с кровотечением и оглушением.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'riposte', role: 'Контратака от блока', weaponSet: 'I', supports: ['brutality', 'heft', 'close_combat', 'supercritical'] },
+          { gemId: 'blade_flurry', role: 'Основная атака', weaponSet: 'I', supports: ['martial_tempo', 'brutality', 'rage_sup', 'heft'] },
+          { gemId: 'parry', role: 'Активное парирование', weaponSet: 'I', supports: ['overpower'] }
+        ],
+        spiritGems: [
+          { gemId: 'scavenged_plating', supports: ['vitality'] },
+          { gemId: 'time_of_need', supports: [] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Шквал клинков -> Ответный выпад', detail: 'Любой заблокированный удар автоматически открывает окно для мощного Ответного выпада.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Парирование -> Ответный выпад', detail: 'Ловим атаку босса на щит и наносим сокрушительный контрудар.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Одноручный меч или булава', affixes: ['+% Физический урон', '+Плоский физ. урон', '+Уровень умений ближнего боя'] },
+        { slot: 'Вторая рука', item: 'Рыцарский щит с высоким блоком', affixes: ['+Шанс блока (35%+)', '+Броня', '+Макс. здоровье'] },
+        { slot: 'Шлем', item: 'Armour Helm', affixes: ['+Броня', '+Здоровье', '+Резисты'] },
+        { slot: 'Доспех', item: 'Heavy Plate', affixes: ['+1400+ Брони', '+Макс. здоровье', '+Дух'] },
+        { slot: 'Перчатки', item: 'Plate Gauntlets', affixes: ['+Плоский физ. урон', '+Скорость атаки', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Steel Greaves', affixes: ['+25–30% Скорость бега', '+Броня', '+Здоровье'] },
+        { slot: 'Пояс', item: 'Heavy Belt', affixes: ['+Сила', '+Макс. здоровье', '+Резисты'] },
+        { slot: 'Амулет', item: 'Amber Amulet', affixes: ['+Шанс блока', '+Уровень умений ближнего боя', '+Дух'] },
+        { slot: 'Кольца', item: 'Iron Rings', affixes: ['+Плоский физ. урон', '+Здоровье', '+Резист к хаосу'] },
+        { slot: 'Флаконы и Обереги', item: 'Life Flask + Stone Charm', affixes: ['Восстановление HP', 'Анти-оглушение'] }
+      ],
+      pros: ['Очень высокая выживаемость за счёт блока и брони', 'Простой и безопасный фарм сложных боссов'],
+      cons: ['Зачистка чуть медленнее, чем у парного Вихря'],
+      levelingNotes: 'Поддерживайте максимальный шанс блока на щите и используйте «Скользящие удары» после набора 1000+ брони.'
+    },
+
+    // =========================================================
+    // 19. SHADOW — ASSASSIN
+    // =========================================================
+    {
+      id: 'shadow_assassin_crit',
+      classId: 'shadow',
+      ascendancyId: 'assassin',
+      title: 'Критический Удар из Тени',
+      subtitle: '90%+ шанс крита кинжалами, Удар из засады и Ядовитый водоворот',
+      tier: 'S',
+      tags: ['Быстрый фарм', 'Босс-киллер', 'Яд'],
+      description: 'Смертоносный Ассасин Тени: Ядовитый водоворот покрывает арену возвращающимися клинками, а Удар из засады мгновенно телепортирует за спину босса с сокрушительным критом и ядом.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'venom_gyre', role: 'Зачистка клинками', weaponSet: 'I', supports: ['martial_tempo', 'fork', 'deadly_poison', 'bursting_plague', 'ambush'] },
+          { gemId: 'ambush_strike', role: 'Телепорт + Крит по боссу', weaponSet: 'I', supports: ['supercritical', 'deadly_poison', 'close_combat', 'chaos_mastery'] },
+          { gemId: 'despair', role: 'Проклятие хаоса', weaponSet: 'II', supports: ['persistence'] }
+        ],
+        spiritGems: [
+          { gemId: 'withering_presence', supports: [] },
+          { gemId: 'ghost_dance', supports: [] },
+          { gemId: 'wind_dancer', supports: [] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Ядовитый водоворот (Venom Gyre)', detail: 'Метаем клинки, они возвращаются и отравляют целые пачки врагов с цепной чумой.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Отчаяние -> Удар из засады', detail: 'Телепортируемся к боссу, выпуская накопленные клинки и накладывая критический яд.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Кинжал / Коготь с высоким критом', affixes: ['+Шанс крита (10%+)', '+Плоский урон хаосом/физой', '+Скорость атаки'] },
+        { slot: 'Вторая рука', item: 'Второй коготь или Баклер', affixes: ['+Крит. множитель', '+Уклонение', '+Здоровье'] },
+        { slot: 'Шлем', item: 'Ev/ES Mask', affixes: ['+Энергощит и Уклонение', '+Шанс крита', '+Резисты'] },
+        { slot: 'Доспех', item: 'Ev/ES Coat', affixes: ['+Уклонение + ЭЩ', '+Макс. здоровье', '+Дух'] },
+        { slot: 'Перчатки', item: 'Shadow Gloves', affixes: ['+Скорость атаки', '+Крит. урон', '+Здоровье'] },
+        { slot: 'Сапоги', item: 'Agile Boots', affixes: ['+30% Скорость бега', '+Уклонение', '+Резисты'] },
+        { slot: 'Пояс', item: 'Utility Belt', affixes: ['+Здоровье', '+Резист к хаосу', '+Ловкость'] },
+        { slot: 'Амулет', item: 'Lapis / Jade Amulet', affixes: ['+Шанс крита и Множитель', '+Дух', '+Уровень умений'] },
+        { slot: 'Кольца', item: 'Amethyst Rings', affixes: ['+Плоский урон хаосом', '+Меткость', '+Здоровье'] },
+        { slot: 'Флаконы и Обереги', item: 'Life/Mana Flask + Thawing Charm', affixes: ['Анти-заморозка', 'Восстановление маны'] }
+      ],
+      pros: ['Огромный критический урон и высокая мобильность', 'Отлично скейлится в эндгейме через крит и яд'],
+      cons: ['Хрупкость без хорошего уклонения и Призрачного танца'],
+      levelingNotes: 'Держите включёнными «Призрачный танец» и «Танцующего с ветром» — это даст двойную страховку в ближнем бою.'
+    },
+
+    // =========================================================
+    // 20. SHADOW — INFILTRATOR
+    // =========================================================
+    {
+      id: 'shadow_infiltrator_traps',
+      classId: 'shadow',
+      ascendancyId: 'infiltrator',
+      title: 'Диверсант Грозовых Ловушек',
+      subtitle: 'Цепные Грозовые ловушки, Капкан на боссах и Иммунитет к хаосу',
+      tier: 'A',
+      tags: ['Эндгейм', 'Босс-киллер', 'Молния'],
+      description: 'Лазутчик засыпает арену Грозовыми ловушками с цепной детонацией, фиксирует боссов Капканом и защищается высоким Энергощитом под Иммунитетом к хаосу.',
+      ascendancyOrder: [],
+      stages: {
+        acts: { label: 'Акты 1–3', levelRange: 'Ур. 1–45', nodes: [], pointers: [] },
+        cruel: { label: 'Жестокий', levelRange: 'Ур. 46–68', nodes: [], pointers: [] },
+        endgame: { label: 'Эндгейм', levelRange: 'Ур. 69–95', nodes: [], pointers: [] }
+      },
+      skills: {
+        active: [
+          { gemId: 'lightning_trap', role: 'Зачистка и урон', weaponSet: 'I', supports: ['scattershot', 'chain', 'lightning_infusion', 'lightning_mastery', 'supercritical'] },
+          { gemId: 'bear_trap', role: 'Фиксация босса (+25% урона)', weaponSet: 'I', supports: ['persistence', 'ingenuity'] },
+          { gemId: 'conductivity', role: 'Проклятие молнии', weaponSet: 'I', supports: ['magnified_effect', 'persistence'] }
+        ],
+        spiritGems: [
+          { gemId: 'grim_feast', supports: [] },
+          { gemId: 'ghost_dance', supports: [] }
+        ]
+      },
+      rotation: {
+        clear: [
+          { step: 1, skill: 'Грозовая ловушка (Lightning Trap)', detail: 'Бросаем пачку из 3 ловушек — цепная детонация накрывает экран молниями.' }
+        ],
+        boss: [
+          { step: 1, skill: 'Капкан + Проводимость', detail: 'Обездвиживаем босса и режем сопротивление молнии.' },
+          { step: 2, skill: 'Спам Грозовой ловушки', detail: 'Укладываем ковёр ловушек под ноги босса во время его появления.' }
+        ]
+      },
+      gear: [
+        { slot: 'Оружие', item: 'Жезл + Фокус (или Кинжал чар)', affixes: ['+Уровень чар молнии', '+Шанс крита чар', '+% Урон молнией'] },
+        { slot: 'Вторая рука', item: 'Focus (Фокус) с высоким ЭЩ', affixes: ['+300+ Энергощита', '+Уровень чар', '+Мана'] },
+        { slot: 'Шлем', item: 'ES Circlet', affixes: ['+350+ Энергощита', '+Шанс крита', '+Резисты'] },
+        { slot: 'Доспех', item: 'Ev/ES Regalia', affixes: ['+600+ ЭЩ', '+Уклонение', '+Дух'] },
+        { slot: 'Перчатки', item: 'ES Gloves', affixes: ['+Скорость броска ловушек', '+ЭЩ', '+Резисты'] },
+        { slot: 'Сапоги', item: 'ES Boots', affixes: ['+30% Скорость бега', '+Энергощит', '+Мана'] },
+        { slot: 'Пояс', item: 'Crystal Belt', affixes: ['+Энергощит', '+Регенерация маны', '+Резисты'] },
+        { slot: 'Амулет', item: 'Lapis Amulet', affixes: ['+Уровень чар', '+Дух', '+Крит. урон'] },
+        { slot: 'Кольца', item: 'Topaz Rings', affixes: ['+Урон молнией %', '+Энергощит', '+Мана'] },
+        { slot: 'Флаконы и Обереги', item: 'Mana + Life Flask, Thawing Charm', affixes: ['Защита от заморозки', 'Быстрый мана-реген'] }
+      ],
+      pros: ['Безопасная игра из-за угла через ловушки', 'Можно заранее заминировать босса до начала фазы', 'Высокий Энергощит с CI'],
+      cons: ['Задержка срабатывания ловушек требует привычки на быстрых картах'],
+      levelingNotes: 'Подключите «Веерный выстрел» (Scattershot) к Грозовой ловушке как можно раньше — бросок сразу нескольких ловушек кардинально ускоряет зачистку.'
     }
   ];
+
+  // Hydrate all 20 builds with verified real PoE 2 (1.0) connected paths & Ascendancy allocations
+  const realPaths = window.POE2.REAL_BUILD_PATHS || {};
+  window.POE2.BUILDS.forEach((b) => {
+    const rp = realPaths[b.id];
+    if (!rp) return;
+    if (rp.stages) {
+      ['acts', 'cruel', 'endgame'].forEach((sk) => {
+        if (rp.stages[sk] && b.stages[sk]) {
+          b.stages[sk].nodes = rp.stages[sk].nodes.slice();
+          b.stages[sk].pointers = rp.stages[sk].pointers.slice();
+        }
+      });
+    }
+    if (Array.isArray(rp.ascAllocated)) {
+      b.ascAllocated = rp.ascAllocated.slice();
+    }
+    if (Array.isArray(rp.ascOrder)) {
+      b.ascendancyOrder = rp.ascOrder.slice();
+    }
+  });
 })();

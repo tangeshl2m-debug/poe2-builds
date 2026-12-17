@@ -117,7 +117,7 @@
     const ksBox = document.getElementById('stat-keystones-list');
     if (ksBox) {
       ksBox.innerHTML = stats.keystones.length
-        ? stats.keystones.map((k) => `<span class="keystone-chip" title="${escapeHtml(k.nameEn)}">${escapeHtml(k.nameRu)}</span>`).join('')
+        ? stats.keystones.map((k) => `<span class="keystone-chip" title="${escapeHtml(k.n || k.nameEn)}">${escapeHtml(k.n || k.nameRu)}</span>`).join('')
         : '<span class="text-muted" style="font-size:11.5px;">Ключевые таланты (Keystones) пока не выбраны</span>';
     }
 

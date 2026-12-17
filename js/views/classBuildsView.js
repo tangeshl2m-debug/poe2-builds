@@ -32,7 +32,7 @@
             <span class="class-card__name">Все классы</span>
             <span class="tag-chip">${builds.length} билдов</span>
           </div>
-          <div class="class-card__en">All 8 PoE 2 Classes</div>
+          <div class="class-card__en">Все 10 классов PoE 2</div>
           <div class="class-card__asc">Полный каталог готовых сборок</div>
         </button>`
       ].concat(
@@ -72,9 +72,9 @@
             const mainSkill = b.skills.active[0] && window.POE2.GemLookup[b.skills.active[0].gemId];
             const nodeCount = b.stages.endgame.nodes.length - 1;
             const keystones = b.stages.endgame.nodes
-              .map((nid) => window.POE2.PASSIVE_TREE.nodeMap[nid])
-              .filter((n) => n && n.type === 'keystone')
-              .map((n) => n.nameRu);
+              .map((nid) => window.POE2.PASSIVE_TREE.nodeMap[String(nid)])
+              .filter((n) => n && n.t === 2)
+              .map((n) => n.n || n.nameRu);
 
             return `
               <article class="build-card ${isCurrent ? 'is-current' : ''}">
