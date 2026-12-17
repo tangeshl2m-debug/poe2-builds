@@ -1,0 +1,139 @@
+:root {
+  /* Core Dark-Fantasy Wraeclast Palette */
+  --bg-abyss: #0d0b0a;
+  --bg-panel: #161311;
+  --bg-elevated: #201b17;
+  --bg-hover: #29221d;
+  --bg-input: #110e0c;
+
+  /* Ornamental & Semantic Accents */
+  --gold-etched: #c8a25a;
+  --gold-bright: #e8c468;
+  --gold-dim: rgba(200, 162, 90, 0.22);
+  --crimson-wax: #9e2a2b;
+  --crimson-bright: #d94b4b;
+  --amber-stage: #d98236;
+  --teal-custom: #4ec9a0;
+
+  /* Typography Ink */
+  --parchment-ink: #e6dcc8;
+  --parchment-bright: #f5efe2;
+  --muted-ash: #9a8f7e;
+  --dim-ash: #6b6154;
+
+  /* Attributes & Resources */
+  --str: #d9534f;
+  --dex: #4da66b;
+  --int: #4a8fd4;
+  --spirit: #e2c068;
+  --life: #e05d5d;
+  --mana: #5ca2e6;
+  --es: #72c4e8;
+
+  /* Borders & Depth */
+  --border-subtle: rgba(200, 162, 90, 0.16);
+  --border-strong: rgba(200, 162, 90, 0.42);
+  --border-iron: #2f2822;
+  --shadow-deep: 0 12px 32px rgba(0, 0, 0, 0.65);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.4);
+
+  /* Fonts */
+  --font-display: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-abyss);
+  color: var(--parchment-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4,
+.font-display {
+  font-family: var(--font-display);
+  color: var(--parchment-bright);
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-life { color: var(--life); }
+.text-mana { color: var(--mana); }
+.text-es { color: var(--es); }
+.text-gold { color: var(--gold-bright); }
+.text-str { color: var(--str); }
+.text-dex { color: var(--dex); }
+.text-int { color: var(--int); }
+.text-spirit { color: var(--spirit); }
+.text-muted { color: var(--muted-ash); }
+
+.mt-8 { margin-top: 8px; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+
+/* Custom Dark Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-abyss);
+}
+::-webkit-scrollbar-thumb {
+  background: #362e27;
+  border-radius: 4px;
+  border: 1px solid #1c1713;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4e4237;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

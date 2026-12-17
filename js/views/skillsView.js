@@ -1,0 +1,300 @@
+(function () {
+  window.POE2 = window.POE2 || {};
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderGemButton(gem, attrs) {
+    if (!gem) return '';
+    return `
+      <button type="button" class="gem-node ${attrs.isMain ? 'gem-node--active' : ''}" ${attrs.dataAttrs || ''} title="${escapeHtml(gem.desc)}">
+        <span class="gem-orb gem-orb--${gem.attr}"></span>
+        <span class="gem-node__text">
+          <span class="gem-node__ru">${escapeHtml(gem.nameRu)}</span>
+          <span class="gem-node__en">${escapeHtml(gem.nameEn)}${gem.spiritCost ? ` · ${gem.spiritCost} Духа` : ''}</span>
+        </span>
+      </button>
+    `;
+  }
+
+  window.POE2.SkillsView = {
+    render(container) {
+      const store = window.POE2.Store;
+      const state = store.getState();
+      const stats = store.getComputedStats();
+      const lookup = window.POE2.GemLookup;
+
+      const spiritPct = Math.min(100, Math.round((stats.spiritUsed / Math.max(1, stats.spiritMax)) * 100));
+      const spiritOver = stats.spiritUsed > stats.spiritMax;
+
+      const activeHtml = state.skills.active.map((slot, idx) => {
+        const mainGem = lookup[slot.gemId];
+        const supports = slot.supports || [];
+        const supportNodes = [];
+        for (let i = 0; i < 5; i++) {
+          const supId = supports[i];
+          const supGem = supId ? lookup[supId] : null;
+          if (supGem) {
+            supportNodes.push(`
+              <div class="gem-socket-wrap">
+                <span class="gem-link-bar"></span>
+                ${renderGemButton(supGem, {
+                  isMain: false,
+                  dataAttrs: `data-pick-support="active" data-skill-idx="${idx}" data-sup-idx="${i}"`
+                })}
+              </div>
+            `);
+          } else if (i === supports.length) {
+            supportNodes.push(`
+              <div class="gem-socket-wrap">
+                <span class="gem-link-bar"></span>
+                <button type="button" class="gem-node gem-node--empty" data-pick-support="active" data-skill-idx="${idx}" data-sup-idx="${i}">
+                  <span>+ Камень поддержки</span>
+                </button>
+              </div>
+            `);
+          }
+        }
+
+        return `
+          <div class="skill-link-row">
+            <div class="skill-link-row__top">
+              <div class="skill-link-row__title">
+                <span class="tag-chip" style="color:var(--gold-bright);border-color:var(--gold-dim);">${escapeHtml(slot.role || 'Умение')}</span>
+                <span class="tag-chip">Оружие: ${escapeHtml(slot.weaponSet || 'I')}</span>
+                ${mainGem && mainGem.tags ? mainGem.tags.map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('') : ''}
+              </div>
+              <button type="button" class="btn btn--sm btn--danger-ghost" data-remove-active="${idx}">Удалить</button>
+            </div>
+            <div class="gem-sockets-chain">
+              ${renderGemButton(mainGem, {
+                isMain: true,
+                dataAttrs: `data-pick-active="${idx}"`
+              })}
+              ${supportNodes.join('')}
+            </div>
+            ${mainGem ? `<div class="text-muted" style="font-size:12px;">${escapeHtml(mainGem.desc)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const spiritHtml = state.skills.spiritGems.map((slot, idx) => {
+        const sGem = lookup[slot.gemId];
+        const supports = slot.supports || [];
+        const supportNodes = [];
+        for (let i = 0; i < 3; i++) {
+          const supId = supports[i];
+          const supGem = supId ? lookup[supId] : null;
+          if (supGem) {
+            supportNodes.push(`
+              <div class="gem-socket-wrap">
+                <span class="gem-link-bar"></span>
+                ${renderGemButton(supGem, {
+                  isMain: false,
+                  dataAttrs: `data-pick-support="spirit" data-skill-idx="${idx}" data-sup-idx="${i}"`
+                })}
+              </div>
+            `);
+          } else if (i === supports.length) {
+            supportNodes.push(`
+              <div class="gem-socket-wrap">
+                <span class="gem-link-bar"></span>
+                <button type="button" class="gem-node gem-node--empty" data-pick-support="spirit" data-skill-idx="${idx}" data-sup-idx="${i}">
+                  <span>+ Поддержка духа</span>
+                </button>
+              </div>
+            `);
+          }
+        }
+        return `
+          <div class="skill-link-row">
+            <div class="skill-link-row__top">
+              <div class="skill-link-row__title">
+                <span class="tag-chip" style="color:var(--spirit);border-color:rgba(226,192,104,0.4);">Постоянная аура / триггер</span>
+              </div>
+              <button type="button" class="btn btn--sm btn--danger-ghost" data-remove-spirit="${idx}">Убрать</button>
+            </div>
+            <div class="gem-sockets-chain">
+              ${renderGemButton(sGem, { isMain: true, dataAttrs: '' })}
+              ${supportNodes.join('')}
+            </div>
+            ${sGem ? `<div class="text-muted" style="font-size:12px;">${escapeHtml(sGem.desc)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const rotClear = (state.rotation && state.rotation.clear) || [];
+      const rotBoss = (state.rotation && state.rotation.boss) || [];
+
+      container.innerHTML = `
+        <div class="view-header">
+          <div>
+            <h1>Распределение скилов и связки камней</h1>
+            <p>Нажмите на любой камень умения или поддержки, чтобы заменить его в билде, или добавьте новые связки. В Path of Exile 2 гнезда находятся прямо внутри самих камней умений (до 5 камней поддержки).</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="btn-add-active-skill" class="btn btn--primary">+ Добавить скил</button>
+            <button type="button" id="btn-add-spirit-gem" class="btn btn--secondary">+ Камень Духа</button>
+          </div>
+        </div>
+
+        <div class="spirit-banner">
+          <div>
+            <div style="font-size:12px;color:var(--gold-etched);font-weight:600;">Резервация Духа (Spirit)</div>
+            <strong class="tabular" style="font-size:18px;color:${spiritOver ? '#ff7c7c' : 'var(--spirit)'};">
+              ${stats.spiritUsed} / ${stats.spiritMax} Духа
+            </strong>
+            ${spiritOver ? '<div style="font-size:12px;color:#ff8a8a;">Превышен лимит Духа! Доберите Дух на скипетре, амулете или броне.</div>' : ''}
+          </div>
+          <div class="spirit-banner__meter">
+            <div class="meter-track" style="height:10px;">
+              <div class="meter-fill meter-fill--spirit ${spiritOver ? 'meter-fill--over' : ''}" style="width:${spiritPct}%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <h2 style="font-size:17px;margin-bottom:10px;">Активные умения и 5-линк связки</h2>
+        <div class="skills-list">${activeHtml || '<p class="text-muted">Нет активных умений.</p>'}</div>
+
+        <h2 style="font-size:17px;margin-bottom:10px;">Постоянные эффекты и ауры Духа (Spirit Gems)</h2>
+        <div class="skills-list">${spiritHtml || '<p class="text-muted">Нет камней Духа.</p>'}</div>
+
+        <h2 style="font-size:17px;margin-bottom:10px;">Боевые схемы и порядок нажатия умений</h2>
+        <div class="rotation-grid">
+          <div class="rotation-card">
+            <h3 style="font-size:15px;color:var(--gold-bright);">Зачистка карт (Clear)</h3>
+            <div class="rotation-flow">
+              ${rotClear.map((r) => `
+                <div class="rotation-step">
+                  <span class="rotation-step__num">${r.step}</span>
+                  <div>
+                    <strong>${escapeHtml(r.skill)}</strong>
+                    <div class="text-muted" style="font-size:12.5px;">${escapeHtml(r.detail)}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="rotation-card">
+            <h3 style="font-size:15px;color:#f08a8a;">Бой с боссом (Single Target)</h3>
+            <div class="rotation-flow">
+              ${rotBoss.map((r) => `
+                <div class="rotation-step" style="border-left-color:var(--crimson-bright);">
+                  <span class="rotation-step__num">${r.step}</span>
+                  <div>
+                    <strong>${escapeHtml(r.skill)}</strong>
+                    <div class="text-muted" style="font-size:12.5px;">${escapeHtml(r.detail)}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Bind interactions
+      container.querySelector('#btn-add-active-skill')?.addEventListener('click', () => {
+        this.openGemPicker('active', -1, null);
+      });
+      container.querySelector('#btn-add-spirit-gem')?.addEventListener('click', () => {
+        this.openGemPicker('spirit', -1, null);
+      });
+
+      container.querySelectorAll('[data-pick-active]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-pick-active'));
+          this.openGemPicker('active', idx, null);
+        });
+      });
+
+      container.querySelectorAll('[data-pick-support]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cat = btn.getAttribute('data-pick-support');
+          const skillIdx = Number(btn.getAttribute('data-skill-idx'));
+          const supIdx = Number(btn.getAttribute('data-sup-idx'));
+          this.openGemPicker('support', skillIdx, { cat, supIdx });
+        });
+      });
+
+      container.querySelectorAll('[data-remove-active]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          store.removeActiveSkill(Number(btn.getAttribute('data-remove-active')));
+        });
+      });
+
+      container.querySelectorAll('[data-remove-spirit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          store.removeSpiritGem(Number(btn.getAttribute('data-remove-spirit')));
+        });
+      });
+    },
+
+    openGemPicker(category, skillIdx, supMeta) {
+      const store = window.POE2.Store;
+      const list = window.POE2.GEMS[category] || [];
+      const titles = {
+        active: 'Выбор активного умения',
+        spirit: 'Выбор камня Духа (Spirit Gem)',
+        support: 'Выбор камня поддержки'
+      };
+
+      const bodyHtml = `
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="gem-picker-search" type="search" class="text-input" placeholder="Поиск по названию на русском или английском..." />
+          ${category === 'support' && supMeta ? `<button type="button" id="btn-clear-socket" class="btn btn--danger-ghost">Очистить гнездо</button>` : ''}
+        </div>
+        <div id="gem-picker-grid" class="gem-picker-grid"></div>
+      `;
+
+      window.POE2.openModal(titles[category] || 'Выбор камня', bodyHtml, (modalBody) => {
+        const grid = modalBody.querySelector('#gem-picker-grid');
+        const search = modalBody.querySelector('#gem-picker-search');
+
+        function renderList(q) {
+          const query = (q || '').trim().toLowerCase();
+          const filtered = list.filter((g) =>
+            !query ||
+            g.nameRu.toLowerCase().includes(query) ||
+            g.nameEn.toLowerCase().includes(query) ||
+            g.desc.toLowerCase().includes(query)
+          );
+          grid.innerHTML = filtered.map((g) => `
+            <button type="button" class="gem-pick-item" data-gem-id="${g.id}">
+              <div style="display:flex;align-items:center;gap:7px;">
+                <span class="gem-orb gem-orb--${g.attr}"></span>
+                <strong style="font-size:13px;">${escapeHtml(g.nameRu)}</strong>
+              </div>
+              <div style="font-size:11px;color:var(--muted-ash);">${escapeHtml(g.nameEn)}${g.spiritCost ? ` · ${g.spiritCost} Духа` : ''}</div>
+              <div style="font-size:11.5px;color:var(--parchment-ink);opacity:0.88;">${escapeHtml(g.desc)}</div>
+            </button>
+          `).join('');
+
+          grid.querySelectorAll('[data-gem-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const gid = btn.getAttribute('data-gem-id');
+              if (category === 'active') store.setActiveGem(skillIdx, gid);
+              else if (category === 'spirit') store.addSpiritGem(gid);
+              else if (category === 'support' && supMeta) store.setSupportGem(supMeta.cat, skillIdx, supMeta.supIdx, gid);
+              window.POE2.closeModal();
+            });
+          });
+        }
+
+        renderList('');
+        search?.addEventListener('input', (e) => renderList(e.target.value));
+        search?.focus();
+
+        modalBody.querySelector('#btn-clear-socket')?.addEventListener('click', () => {
+          store.setSupportGem(supMeta.cat, skillIdx, supMeta.supIdx, null);
+          window.POE2.closeModal();
+        });
+      });
+    }
+  };
+})();
