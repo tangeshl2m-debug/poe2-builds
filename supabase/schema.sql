@@ -156,4 +156,9 @@ begin
 end;
 $$;
 
+grant usage on schema public to anon, authenticated;
+grant select on public.community_builds to anon, authenticated;
+grant insert, update, delete on public.community_builds to authenticated;
+grant select on public.build_likes to anon, authenticated;
+grant insert, delete on public.build_likes to authenticated;
 grant execute on function public.toggle_build_like(uuid) to authenticated;
