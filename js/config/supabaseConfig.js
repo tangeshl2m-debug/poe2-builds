@@ -16,7 +16,7 @@
    * в автономном локальном режиме (localStorage браузера).
    */
   global.POE2.SUPABASE_CONFIG = {
-    url: '',
-    anonKey: ''
+    url: 'https://geipozwladtypiylaydp.supabase.co',
+    anonKey: 'sb_publishable_A5EtKhFEPQT6Pbh0-FCNdA_YNkDZ4Yk'
   };
 })(window);

@@ -289,8 +289,14 @@ const { CommunityService, Store } = sandbox.window.POE2;
 if (!CommunityService || typeof CommunityService.getMode !== 'function') {
   errors.push('CommunityService missing or invalid');
 } else {
+  const defaultCfg = CommunityService.getConfig();
+  if (CommunityService.getMode() !== 'supabase' || !defaultCfg.url.startsWith('https://') || defaultCfg.anonKey.length <= 10) {
+    errors.push(`Expected configured Supabase mode by default, got '${CommunityService.getMode()}'`);
+  }
+  const savedSupabaseCfg = sandbox.window.POE2.SUPABASE_CONFIG;
+  sandbox.window.POE2.SUPABASE_CONFIG = { url: '', anonKey: '' };
   if (CommunityService.getMode() !== 'local') {
-    errors.push(`Expected default CommunityService mode 'local', got '${CommunityService.getMode()}'`);
+    errors.push(`Expected fallback mode 'local' when config cleared, got '${CommunityService.getMode()}'`);
   }
   await CommunityService.init();
   const regRes = await CommunityService.signUp('verify@exileforge.test', 'secret123', 'TestExile');
@@ -320,6 +326,7 @@ if (!CommunityService || typeof CommunityService.getMode !== 'function') {
   }
   await CommunityService.deleteBuild(pub.id);
   await CommunityService.signOut();
+  sandbox.window.POE2.SUPABASE_CONFIG = savedSupabaseCfg;
 }
 
 console.log(

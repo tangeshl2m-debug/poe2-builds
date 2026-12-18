@@ -186,7 +186,7 @@
     );
     if (opts.token) {
       headers.Authorization = 'Bearer ' + opts.token;
-    } else if (!headers.Authorization) {
+    } else if (!headers.Authorization && cfg.anonKey.startsWith('eyJ')) {
       headers.Authorization = 'Bearer ' + cfg.anonKey;
     }
 
