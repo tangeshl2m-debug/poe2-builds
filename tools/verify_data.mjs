@@ -239,8 +239,51 @@ for (const b of BUILDS) {
   validateLoadout(`BuildLoadout ${b.id}`, BUILD_LOADOUTS[b.id]);
 }
 
+const GearCatalog = windowStub.POE2.GearCatalog;
+const fallbacks = GearCatalog.UNIQUE_FALLBACKS || {};
+let tierChecks = 0;
+
+for (const b of BUILDS) {
+  const fakeStateBase = {
+    sourceBuildId: b.id,
+    classId: b.classId,
+    ascendancyId: b.ascendancyId,
+    gear: b.gear,
+  };
+  for (const tierKey of ['budget', 'mid', 'endgame']) {
+    const resolved = GearCatalog.resolveBuildEquipment({ ...fakeStateBase, gearTier: tierKey }, 1);
+    tierChecks++;
+    const slots = resolved.slots || {};
+    const expectedLockedCharms = tierKey === 'budget' ? 2 : tierKey === 'mid' ? 1 : 0;
+    const actualLockedCharms = ['charm1', 'charm2', 'charm3'].filter((ck) => slots[ck]?.isLocked).length;
+    if (actualLockedCharms !== expectedLockedCharms) {
+      errors.push(`Tier ${b.id}/${tierKey}: expected ${expectedLockedCharms} locked charms, got ${actualLockedCharms}`);
+    }
+    for (const [sk, sd] of Object.entries(slots)) {
+      if (!sd.isLocked && !sd.isEmpty && sd.item) {
+        if (!GEAR_ITEMS[sd.item.id]) {
+          errors.push(`Tier ${b.id}/${tierKey}/${sk}: unknown resolved item "${sd.item.id}"`);
+        }
+        const rule = fallbacks[sd.item.id];
+        if (rule) {
+          if (tierKey === 'budget' && (rule.minTier === 'mid' || rule.minTier === 'endgame')) {
+            errors.push(`Tier ${b.id}/budget/${sk}: item "${sd.item.id}" has minTier=${rule.minTier} and should be downgraded`);
+          }
+          if (tierKey === 'mid' && rule.minTier === 'endgame') {
+            errors.push(`Tier ${b.id}/mid/${sk}: item "${sd.item.id}" has minTier=endgame and should be downgraded`);
+          }
+        }
+      }
+    }
+  }
+  const cmpRows = GearCatalog.resolveAllTiersComparison({ ...fakeStateBase, gearTier: 'endgame' }, 1);
+  if (!Array.isArray(cmpRows) || cmpRows.length < 15) {
+    errors.push(`Roadmap ${b.id}: expected >=15 rows, got ${cmpRows?.length}`);
+  }
+}
+
 console.log(
-  `Classes: ${CLASSES.length} Builds: ${BUILDS.length} AuthorBuilds: ${authorBuilds} Gems: ${totalGems} Icons: ${validIcons} GearItems: ${gearEntries.length} GearIcons: ${validGearIcons} Errors: ${errors.length}`
+  `Classes: ${CLASSES.length} Builds: ${BUILDS.length} AuthorBuilds: ${authorBuilds} Gems: ${totalGems} Icons: ${validIcons} GearItems: ${gearEntries.length} GearIcons: ${validGearIcons} TierChecks: ${tierChecks} Errors: ${errors.length}`
 );
 if (errors.length > 0) {
   for (const err of errors) console.error('ERROR:', err);

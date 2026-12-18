@@ -46,6 +46,25 @@
     return lang === 'en' ? (item.baseEn || item.nameEn) : (item.baseRu || item.nameRu);
   }
 
+  function getSlotCompactName(slotData, lang) {
+    if (!slotData) return '—';
+    if (slotData.isLocked) return `Закрыто (${slotData.lockBadgeRu || 'Этап'})`;
+    if (slotData.isTwoHandGhost) return 'Занято (2H)';
+    if (slotData.isEmpty || !slotData.item) return 'Пусто';
+    if (slotData.item.rarity === 'unique') {
+      return lang === 'en' ? slotData.item.nameEn : slotData.item.nameRu;
+    }
+    return getItemBaseTitle(slotData.item, lang);
+  }
+
+  function getSlotRarity(slotData) {
+    if (!slotData) return 'empty';
+    if (slotData.isLocked) return 'locked';
+    if (slotData.isTwoHandGhost) return 'ghost';
+    if (slotData.isEmpty || !slotData.item) return 'empty';
+    return slotData.item.rarity || 'rare';
+  }
+
   function renderRuneSockets(count, isLarge) {
     if (!count || count <= 0) return '';
     const dots = [];
@@ -58,11 +77,7 @@
   function renderPaperdollSlot(slotData, isSelected, lang, sizeClass) {
     if (!slotData) return '';
     const item = slotData.item;
-    const rarity = slotData.isTwoHandGhost
-      ? 'ghost'
-      : slotData.isEmpty || !item
-        ? 'empty'
-        : (item.rarity || 'rare');
+    const rarity = getSlotRarity(slotData);
     const shortLabels = {
       weapon: 'Оружие',
       offhand: slotData.isTwoHandGhost ? '2H занято' : '2-я рука',
@@ -74,22 +89,30 @@
       amulet: 'Амулет',
       ring1: 'Кольцо',
       ring2: 'Кольцо',
-      ring3: 'Кольцо III',
+      ring3: slotData.isLocked ? 'Восх.' : 'Кольцо III',
       lifeFlask: 'Фл. жизни',
       manaFlask: 'Фл. маны',
       charm1: 'Оберег I',
-      charm2: 'Оберег II',
-      charm3: 'Оберег III',
+      charm2: slotData.isLocked ? (slotData.lockBadgeRu || 'Т10') : 'Оберег II',
+      charm3: slotData.isLocked ? (slotData.lockBadgeRu || 'Т15+') : 'Оберег III',
     };
-    const titleTip = slotData.isEmpty
-      ? `${slotData.slotLabelRu}: Пусто`
-      : `${slotData.slotLabelRu}: ${getItemPrimaryTitle(item, lang)} (${getItemBaseTitle(item, lang)})`;
 
-    const imgHtml = item
-      ? `<img class="poe2-slot__img" src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(getItemBaseTitle(item, lang))}" decoding="async" />`
-      : `<span class="poe2-slot__empty-mark">${slotData.slotKey === 'weapon' || slotData.slotKey === 'offhand' ? 'Пусто' : '—'}</span>`;
+    const titleTip = slotData.isLocked
+      ? `${slotData.slotLabelRu}: ${slotData.emptyReason}`
+      : slotData.isEmpty
+        ? `${slotData.slotLabelRu}: Пусто`
+        : `${slotData.slotLabelRu}: ${getItemPrimaryTitle(item, lang)} (${getItemBaseTitle(item, lang)})`;
 
-    const socketsHtml = item && !slotData.isTwoHandGhost && !slotData.isEmpty
+    let artHtml = '';
+    if (slotData.isLocked) {
+      artHtml = `<span class="poe2-slot__lock-mark" aria-hidden="true">🔒</span>`;
+    } else if (item) {
+      artHtml = `<img class="poe2-slot__img" src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(getItemBaseTitle(item, lang))}" decoding="async" />`;
+    } else {
+      artHtml = `<span class="poe2-slot__empty-mark">${slotData.slotKey === 'weapon' || slotData.slotKey === 'offhand' ? 'Пусто' : '—'}</span>`;
+    }
+
+    const socketsHtml = item && !slotData.isTwoHandGhost && !slotData.isEmpty && !slotData.isLocked
       ? renderRuneSockets(item.sockets, false)
       : '';
 
@@ -102,20 +125,64 @@
         aria-label="${escapeHtml(titleTip)}"
       >
         ${socketsHtml}
-        <span class="poe2-slot__art">${imgHtml}</span>
+        <span class="poe2-slot__art">${artHtml}</span>
         <span class="poe2-slot__label">${escapeHtml(shortLabels[slotData.slotKey] || slotData.slotLabelRu)}</span>
       </button>
     `;
   }
 
+  function renderTooltipProgression(slotData, lang) {
+    const prog = slotData.stageProgression;
+    if (!prog) return '';
+    const activeKey = (slotData.tierMeta && slotData.tierMeta.key) || 'endgame';
+    const stages = [
+      { key: 'budget', label: 'Бюджет' },
+      { key: 'mid', label: 'Средний' },
+      { key: 'endgame', label: 'Топ' },
+    ];
+    return `
+      <div class="poe2-tooltip__sep"></div>
+      <div class="poe2-tooltip__prog-title">Прогрессия слота по этапам</div>
+      <div class="poe2-tooltip__progression">
+        ${stages.map((st) => {
+          const entry = prog[st.key];
+          const r = getSlotRarity(entry);
+          const name = getSlotCompactName(entry, lang);
+          return `
+            <button type="button" class="poe2-prog-step ${st.key === activeKey ? 'is-active' : ''}" data-prog-tier="${st.key}">
+              <span class="poe2-prog-step__stage">${st.label}</span>
+              <span class="poe2-prog-step__name poe2-prog-step__name--${r}">${escapeHtml(name)}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
   function renderItemTooltip(slotData, lang) {
     if (!slotData) return '';
-    const tierMeta = slotData.tierMeta || { ilvl: 82, quality: 20, labelRu: 'Топ Эндгейм (Т15+)' };
+    const tierMeta = slotData.tierMeta || { key: 'endgame', ilvl: 82, quality: 20, labelRu: 'Топ Эндгейм (Т15+)' };
+
+    if (slotData.isLocked) {
+      return `
+        <div class="poe2-tooltip poe2-tooltip--empty">
+          <div class="poe2-tooltip__header poe2-tooltip__header--empty">
+            <div class="poe2-tooltip__slot-tag">${escapeHtml(tierMeta.titleRu || tierMeta.labelRu)}</div>
+            <div class="poe2-tooltip__title">${escapeHtml(slotData.slotLabelRu)} — Ячейка закрыта</div>
+          </div>
+          <div class="poe2-tooltip__body">
+            <div class="poe2-tooltip__empty-msg">🔒 ${escapeHtml(slotData.emptyReason)}</div>
+            ${renderTooltipProgression(slotData, lang)}
+          </div>
+        </div>
+      `;
+    }
 
     if (slotData.isEmpty || !slotData.item) {
       return `
         <div class="poe2-tooltip poe2-tooltip--empty">
           <div class="poe2-tooltip__header poe2-tooltip__header--empty">
+            <div class="poe2-tooltip__slot-tag">${escapeHtml(tierMeta.titleRu || tierMeta.labelRu)}</div>
             <div class="poe2-tooltip__title">${escapeHtml(slotData.slotLabelRu)} — Пустой слот</div>
           </div>
           <div class="poe2-tooltip__body">
@@ -126,6 +193,7 @@
                 ${slotData.affixes.map((af) => `<div>${escapeHtml(af)}</div>`).join('')}
               </div>
             ` : ''}
+            ${renderTooltipProgression(slotData, lang)}
           </div>
         </div>
       `;
@@ -154,7 +222,10 @@
     });
 
     const reqParts = [];
-    if (item.reqLevel) reqParts.push(`Уровень <span class="poe2-val--white">${item.reqLevel}</span>`);
+    if (item.reqLevel) {
+      const scaledReq = tierMeta.key === 'budget' ? Math.min(item.reqLevel, 48) : item.reqLevel;
+      reqParts.push(`Уровень <span class="poe2-val--white">${scaledReq}</span>`);
+    }
     if (reqAttr && reqAttr !== '—') reqParts.push(`<span class="poe2-val--white">${escapeHtml(reqAttr)}</span>`);
 
     return `
@@ -204,8 +275,43 @@
             <div class="poe2-tooltip__sep"></div>
             <div class="poe2-tooltip__flavor">${escapeHtml(item.flavorRu)}</div>
           ` : ''}
+
+          ${renderTooltipProgression(slotData, lang)}
         </div>
       </div>
+    `;
+  }
+
+  function renderRoadmapCell(slotData, tierKey, activeTierKey, slotKey, lang) {
+    const isActCol = tierKey === activeTierKey;
+    const rarity = getSlotRarity(slotData);
+    const item = slotData && slotData.item;
+    const title = getSlotCompactName(slotData, lang);
+    const hint = slotData && slotData.affixes && slotData.affixes[0] ? slotData.affixes[0] : '';
+
+    let iconHtml = '<span class="poe2-roadmap-empty">—</span>';
+    if (slotData && slotData.isLocked) {
+      iconHtml = '<span class="poe2-roadmap-lock">🔒</span>';
+    } else if (item) {
+      iconHtml = `<img src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(title)}" decoding="async" />`;
+    }
+
+    return `
+      <td class="${isActCol ? 'is-active-col' : ''}">
+        <button
+          type="button"
+          class="poe2-roadmap-cell ${isActCol ? 'is-active-col' : ''}"
+          data-roadmap-tier="${tierKey}"
+          data-roadmap-slot="${escapeHtml(slotKey)}"
+          title="Выбрать этап «${tierKey}» и осмотреть предмет"
+        >
+          <span class="poe2-roadmap-thumb poe2-roadmap-thumb--${rarity}">${iconHtml}</span>
+          <span class="poe2-roadmap-text">
+            <span class="poe2-roadmap-name poe2-roadmap-name--${rarity}">${escapeHtml(title)}</span>
+            ${hint ? `<span class="poe2-roadmap-hint">${escapeHtml(hint)}</span>` : ''}
+          </span>
+        </button>
+      </td>
     `;
   }
 
@@ -233,12 +339,17 @@
       const catalog = window.POE2.GearCatalog;
       const equipment = catalog
         ? catalog.resolveBuildEquipment(state, viewState.weaponSet)
-        : { slots: {}, hasWeaponSet2: false, weaponSet: 1, tier: { ilvl: 82, labelRu: 'Топ Эндгейм' } };
+        : { slots: {}, hasWeaponSet2: false, weaponSet: 1, tier: { key: 'endgame', ilvl: 82, titleRu: 'Топ Эндгейм (BiS)', labelRu: 'Топ Эндгейм' } };
 
       const slots = equipment.slots || {};
       if (!slots[viewState.selectedSlotKey]) {
         viewState.selectedSlotKey = 'weapon';
       }
+
+      const activeTierKey = state.gearTier || 'endgame';
+      const tierMetaMap = (catalog && catalog.TIER_META) || {};
+      const activeTierMeta = equipment.tier || tierMetaMap[activeTierKey] || {};
+      const roadmapRows = catalog ? catalog.resolveAllTiersComparison(state, viewState.weaponSet) : [];
 
       const gearFields = [
         { key: 'life', label: 'Здоровье со шмота' },
@@ -257,31 +368,34 @@
 
       const gearHtml = gear.map((g, idx) => {
         const meta = catalog ? catalog.getGearEntryMeta(g, idx, state, viewState.weaponSet) : null;
+        const slotData = meta ? meta.slotData : null;
         const item = meta ? meta.item : null;
         const slotKey = meta ? meta.slotKey : 'weapon';
-        const rarity = meta?.slotData?.isTwoHandGhost
-          ? 'ghost'
-          : meta?.slotData?.isEmpty || !item
-            ? 'empty'
-            : (item.rarity || 'rare');
+        const rarity = getSlotRarity(slotData);
         const classLabel = item ? (lang === 'en' ? item.itemClassEn : item.itemClassRu) : '';
-        const baseLabel = item ? getItemBaseTitle(item, lang) : '';
+        const baseLabel = getSlotCompactName(slotData, lang);
+        const displayTitle = slotData
+          ? (slotData.isEmpty || slotData.isTwoHandGhost || slotData.isLocked
+            ? baseLabel
+            : (item.rarity === 'unique' ? getItemPrimaryTitle(item, lang) : `${getItemPrimaryTitle(item, lang)} (${baseLabel})`))
+          : g.item;
+        const affixes = (slotData && slotData.affixes && slotData.affixes.length) ? slotData.affixes : (g.affixes || []);
         const isSel = viewState.selectedSlotKey === slotKey;
 
         return `
           <div class="gear-slot-card gear-slot-card--interactive ${isSel ? 'is-selected' : ''}" data-card-slot="${escapeHtml(slotKey)}">
             <div class="gear-slot-card__top">
               <div class="gear-slot-card__thumb gear-slot-card__thumb--${rarity}">
-                ${item ? `<img src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(baseLabel)}" decoding="async" />` : '<span>—</span>'}
+                ${item ? `<img src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(baseLabel)}" decoding="async" />` : `<span>${slotData?.isLocked ? '🔒' : '—'}</span>`}
               </div>
               <div class="gear-slot-card__head-text">
                 <div class="gear-slot-card__slot">${escapeHtml(g.slot)}</div>
-                <div class="gear-slot-card__item gear-slot-card__item--${rarity}">${escapeHtml(g.item)}</div>
+                <div class="gear-slot-card__item gear-slot-card__item--${rarity}">${escapeHtml(displayTitle)}</div>
                 ${classLabel ? `<div class="gear-slot-card__base">${escapeHtml(classLabel)} · ${escapeHtml(baseLabel)}</div>` : ''}
               </div>
             </div>
             <ul class="gear-slot-card__affixes">
-              ${(g.affixes || []).map((af) => `<li>${escapeHtml(af)}</li>`).join('')}
+              ${affixes.map((af) => `<li>${escapeHtml(af)}</li>`).join('')}
             </ul>
           </div>
         `;
@@ -303,18 +417,40 @@
       const selSlot = slots[viewState.selectedSlotKey] || slots.weapon;
       const bgStyle = cls.bgFile ? `background-image:url('assets/tree/${escapeHtml(cls.bgFile)}');` : '';
 
+      const tierCardsHtml = ['budget', 'mid', 'endgame'].map((tKey) => {
+        const tm = tierMetaMap[tKey];
+        if (!tm) return '';
+        const isAct = activeTierKey === tKey;
+        return `
+          <button type="button" class="poe2-tier-tab poe2-tier-tab--${tKey} ${isAct ? 'is-active' : ''}" data-gear-tier="${tKey}">
+            <div class="poe2-tier-tab__head">
+              <span class="poe2-tier-tab__title">${escapeHtml(tm.titleRu)}</span>
+              <span class="poe2-tier-tab__stage">${escapeHtml(tm.stageRu)}</span>
+            </div>
+            <div class="poe2-tier-tab__meta">${escapeHtml(tm.budgetRu)}</div>
+          </button>
+        `;
+      }).join('');
+
       container.innerHTML = `
         <div class="view-header">
           <div>
-            <h1>Снаряжение (RU), резисты и EHP</h1>
-            <p>${escapeHtml(cls.nameRu)} · ${escapeHtml(asc.nameRu)} — инвентарь снаряжения в стиле русской локализации Path of Exile 2, осмотр предметов и расчёт выживаемости.</p>
-          </div>
-          <div class="filter-pills">
-            <button type="button" class="filter-pill ${state.gearTier === 'budget' ? 'is-active' : ''}" data-gear-tier="budget">Бюджет (Старт)</button>
-            <button type="button" class="filter-pill ${state.gearTier === 'mid' ? 'is-active' : ''}" data-gear-tier="mid">Средний (Т10)</button>
-            <button type="button" class="filter-pill ${state.gearTier === 'endgame' ? 'is-active' : ''}" data-gear-tier="endgame">Топ Эндгейм</button>
+            <h1>Снаряжение (RU), этапы одевания и EHP</h1>
+            <p>${escapeHtml(cls.nameRu)} · ${escapeHtml(asc.nameRu)} — выберите этап прогрессии («Бюджет», «Средний» или «Топ Эндгейм»), чтобы увидеть, что именно надевать на каждом этапе.</p>
           </div>
         </div>
+
+        <!-- 3-Category Equipment Progression Selector -->
+        <section class="poe2-tier-selector" aria-label="Категории экипировки по этапам игры">
+          <div class="poe2-tier-tabs">
+            ${tierCardsHtml}
+          </div>
+          <div class="poe2-tier-banner">
+            <span class="poe2-tier-banner__badge">${escapeHtml(activeTierMeta.titleRu || '')}</span>
+            <span class="poe2-tier-banner__desc">${escapeHtml(activeTierMeta.descRu || '')}</span>
+            ${equipment.tierNoteRu ? `<div class="poe2-tier-banner__note"><strong>Ключевой переход билда:</strong> ${escapeHtml(equipment.tierNoteRu)}</div>` : ''}
+          </div>
+        </section>
 
         <!-- Authentic PoE 2 Visual Equipment Paper-Doll & Item Inspector -->
         <section class="poe2-equip-showcase" aria-label="Окно снаряжения Path of Exile 2">
@@ -326,7 +462,7 @@
                   <span class="poe2-paperdoll-crest">${cls.iconSvg}</span>
                   <div>
                     <div class="poe2-paperdoll-class">${escapeHtml(cls.nameRu)} · ${escapeHtml(asc.nameRu)}</div>
-                    <div class="poe2-paperdoll-sub">Инвентарь персонажа · ур. предм. ${equipment.tier.ilvl}</div>
+                    <div class="poe2-paperdoll-sub">${escapeHtml(activeTierMeta.titleRu || '')} · ур. предм. ${equipment.tier.ilvl} · обереги ${equipment.tier.charmSlots || 3}/3</div>
                   </div>
                 </div>
                 <div class="poe2-weapon-switch" role="group" aria-label="Набор оружия">
@@ -371,7 +507,7 @@
                     ${renderPaperdollSlot(slots.charm2, viewState.selectedSlotKey === 'charm2', lang, 'charm')}
                     ${renderPaperdollSlot(slots.charm3, viewState.selectedSlotKey === 'charm3', lang, 'charm')}
                   </div>
-                  <div class="poe2-charms-caption">Обереги пояса (авто-защита)</div>
+                  <div class="poe2-charms-caption">Обереги пояса (${equipment.tier.charmSlots || 3} из 3 активны)</div>
                 </div>
                 ${renderPaperdollSlot(slots.manaFlask, viewState.selectedSlotKey === 'manaFlask', lang, 'flask')}
               </div>
@@ -382,7 +518,37 @@
             <div id="poe2-inspector-body">
               ${renderItemTooltip(selSlot, lang)}
             </div>
-            <div class="poe2-inspector-hint">Наведите или нажмите на любой слот слева, чтобы осмотреть предмет в русской локализации PoE 2.</div>
+            <div class="poe2-inspector-hint">Наведите или нажмите на любой слот слева, чтобы осмотреть предмет этапа «${escapeHtml(activeTierMeta.titleRu || '')}».</div>
+          </div>
+        </section>
+
+        <!-- 3-Stage Equipment Roadmap Comparison Table -->
+        <section class="poe2-tier-roadmap" aria-label="Сравнение экипировки по этапам">
+          <div class="section-heading" style="margin-bottom:12px;">
+            <span>Что надевать на каждом этапе: Бюджет → Средний → Топ Эндгейм</span>
+            <span class="points-counter">Нажмите на ячейку для осмотра</span>
+          </div>
+          <div class="poe2-roadmap-scroll">
+            <table class="poe2-roadmap-table">
+              <thead>
+                <tr>
+                  <th>Слот</th>
+                  <th class="${activeTierKey === 'budget' ? 'is-active-col' : ''}">Бюджет (Старт) · Акты 1–3</th>
+                  <th class="${activeTierKey === 'mid' ? 'is-active-col' : ''}">Средний (Т10) · Карты Т1–Т10</th>
+                  <th class="${activeTierKey === 'endgame' ? 'is-active-col' : ''}">Топ Эндгейм (BiS) · Т15+</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${roadmapRows.map((row) => `
+                  <tr>
+                    <td class="poe2-roadmap-slot">${escapeHtml(row.slotLabelRu)}</td>
+                    ${renderRoadmapCell(row.budget, 'budget', activeTierKey, row.slotKey, lang)}
+                    ${renderRoadmapCell(row.mid, 'mid', activeTierKey, row.slotKey, lang)}
+                    ${renderRoadmapCell(row.endgame, 'endgame', activeTierKey, row.slotKey, lang)}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         </section>
 
@@ -442,7 +608,7 @@
           </div>
         </div>
 
-        <h2 style="font-size:17px;margin-bottom:10px;">Приоритеты экипировки (10 слотов)</h2>
+        <h2 style="font-size:17px;margin-bottom:10px;">Приоритеты экипировки — ${escapeHtml(activeTierMeta.titleRu || '')} (10 слотов)</h2>
         <div class="gear-grid">${gearHtml}</div>
 
         <h2 style="font-size:17px;margin-bottom:10px;">План прогрессии по этапам (Акты → Жестокий → Эндгейм)</h2>
@@ -473,6 +639,17 @@
       const inspectorBody = container.querySelector('#poe2-inspector-body');
       const paperdollGrid = container.querySelector('.poe2-paperdoll-panel');
 
+      function bindProgressionButtons() {
+        container.querySelectorAll('[data-prog-tier]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const nextTier = btn.getAttribute('data-prog-tier');
+            if (nextTier && nextTier !== state.gearTier) {
+              store.setGearTier(nextTier);
+            }
+          });
+        });
+      }
+
       function selectAndShowSlot(slotKey, pinSelection) {
         if (!slots[slotKey]) return;
         if (pinSelection) {
@@ -480,6 +657,7 @@
         }
         if (inspectorBody) {
           inspectorBody.innerHTML = renderItemTooltip(slots[slotKey], lang);
+          bindProgressionButtons();
         }
         container.querySelectorAll('[data-equip-slot]').forEach((el) => {
           el.classList.toggle('is-selected', el.getAttribute('data-equip-slot') === slotKey);
@@ -488,6 +666,8 @@
           el.classList.toggle('is-selected', el.getAttribute('data-card-slot') === slotKey);
         });
       }
+
+      bindProgressionButtons();
 
       container.querySelectorAll('[data-equip-slot]').forEach((btn) => {
         const key = btn.getAttribute('data-equip-slot');
@@ -503,6 +683,20 @@
         card.addEventListener('click', () => {
           const key = card.getAttribute('data-card-slot');
           selectAndShowSlot(key, true);
+          container.querySelector('.poe2-equip-showcase')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+
+      container.querySelectorAll('[data-roadmap-slot]').forEach((cellBtn) => {
+        cellBtn.addEventListener('click', () => {
+          const tKey = cellBtn.getAttribute('data-roadmap-tier');
+          const sKey = cellBtn.getAttribute('data-roadmap-slot');
+          if (sKey) viewState.selectedSlotKey = sKey;
+          if (tKey && tKey !== state.gearTier) {
+            store.setGearTier(tKey);
+          } else if (sKey) {
+            selectAndShowSlot(sKey, true);
+          }
           container.querySelector('.poe2-equip-showcase')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
       });

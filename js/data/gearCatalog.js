@@ -3055,9 +3055,128 @@
   };
 
   const TIER_META = {
-    budget: { ilvl: 52, quality: 10, scale: 0.62, labelRu: 'Бюджет (Акты / Старт)', labelEn: 'Budget (Leveling)' },
-    mid: { ilvl: 72, quality: 15, scale: 0.82, labelRu: 'Средний (Карты Т10)', labelEn: 'Midgame (Tier 10)' },
-    endgame: { ilvl: 82, quality: 20, scale: 1.0, labelRu: 'Топ Эндгейм (Т15+)', labelEn: 'Endgame (T15+)' },
+    budget: {
+      key: 'budget',
+      ilvl: 52,
+      quality: 5,
+      scale: 0.58,
+      charmSlots: 1,
+      labelRu: 'Бюджет (Акты / Старт)',
+      labelEn: 'Budget (Leveling)',
+      titleRu: 'Бюджет (Старт)',
+      stageRu: 'Акты 1–3 · Ур. 1–60',
+      budgetRu: 'Редкие вещи · 1 оберег',
+      descRu: 'Доступная редкая экипировка без дорогих уников: фокус на базовый урон оружия, скорость бега, здоровье и закрытие стихийных резистов.',
+    },
+    mid: {
+      key: 'mid',
+      ilvl: 72,
+      quality: 15,
+      scale: 0.82,
+      charmSlots: 2,
+      labelRu: 'Средний (Карты Т10)',
+      labelEn: 'Midgame (Tier 10)',
+      titleRu: 'Средний (Т10)',
+      stageRu: 'Карты Т1–Т10 · Ур. 65–82',
+      budgetRu: 'Базовые уники + Т2 редкие · 2 оберега',
+      descRu: 'Включаются ключевые механики и доступные уники билда, кап сопротивлений с учётом штрафа -60% и 2 ячейки оберегов.',
+    },
+    endgame: {
+      key: 'endgame',
+      ilvl: 82,
+      quality: 20,
+      scale: 1.0,
+      charmSlots: 3,
+      labelRu: 'Топ Эндгейм (Т15+)',
+      labelEn: 'Endgame (T15+)',
+      titleRu: 'Топ Эндгейм (BiS)',
+      stageRu: 'Карты Т15+ и боссы · Ур. 85+',
+      budgetRu: 'Пинакл-уники (BiS) + Т1 редкие · 3 оберега',
+      descRu: 'Финальная сборка под Т15+ и убер-боссов: топовые уникальные предметы, Кольца Разлома, 3 оберега и максимум уровня умений.',
+    },
+  };
+
+  const UNIQUE_FALLBACKS = {
+    // Endgame chase items (downgraded in budget & mid)
+    headhunter: { minTier: 'endgame', fallback: 'heavy_belt' },
+    ingenuity: {
+      minTier: 'endgame',
+      fallback: 'utility_belt',
+      byClass: { sorceress: 'fine_belt', witch: 'fine_belt', monk: 'fine_belt' },
+    },
+    howa_gloves: {
+      minTier: 'endgame',
+      fallback: 'ev_es_gloves',
+      byClass: { mercenary: 'armour_ev_gloves', ranger: 'evasion_gloves' },
+    },
+    astramentis: { minTier: 'endgame', fallback: 'lapis_amulet' },
+    dream_fragments: { minTier: 'endgame', fallback: 'sapphire_ring' },
+    melting_maelstrom: { minTier: 'endgame', fallback: 'ultimate_mana_flask' },
+    kaoms_heart: { minTier: 'endgame', fallback: 'es_body' },
+    ventors_gamble: { minTier: 'endgame', fallback: 'amethyst_ring' },
+    breach_ring: {
+      minTier: 'endgame',
+      fallback: 'topaz_ring',
+      byClass: { warrior: 'iron_ring', duelist: 'iron_ring', huntress: 'iron_ring', sorceress: 'sapphire_ring', witch: 'sapphire_ring' },
+    },
+    // Mid-tier core build-enabling uniques (downgraded in budget only)
+    radiant_grief: { minTier: 'mid', fallback: 'armour_ev_helm' },
+    queen_of_the_forest: { minTier: 'mid', fallback: 'evasion_body' },
+    snakebite: { minTier: 'mid', fallback: 'evasion_gloves' },
+    kitokos_current: { minTier: 'mid', fallback: 'es_gloves' },
+    maligaros_virtuosity: { minTier: 'mid', fallback: 'es_gloves' },
+    corpsewade: { minTier: 'mid', fallback: 'evasion_boots' },
+    bones_of_ullr: { minTier: 'mid', fallback: 'es_boots' },
+    everlasting_gaze: { minTier: 'mid', fallback: 'lapis_amulet' },
+    mings_heart: { minTier: 'mid', fallback: 'amethyst_ring' },
+    trenchtimbre: { minTier: 'mid', fallback: 'crystal_focus' },
+  };
+
+  const BUILD_TIER_OVERRIDES = {
+    warrior_titan_hammer: {
+      budget: {
+        offhand: '__two_handed__',
+        amulet: 'amber_amulet',
+        tierNoteRu: 'В актах 1–3 играйте обычной двуручной булавой без щита до набора 320+ Силы под талант «Кровь великана» (Giant’s Blood).',
+      },
+      mid: {
+        tierNoteRu: 'К картам Т10 уже взят Giant’s Blood: надеваем двуручную булаву в 1 руку и тяжёлый ростовой щит во 2-ю.',
+      },
+    },
+    warrior_warbringer_totem_cry: {
+      budget: {
+        offhand: '__two_handed__',
+        tierNoteRu: 'До взятия Giant’s Blood используйте двуручную булаву без щита, в приоритете +к уровню умений ближнего боя.',
+      },
+    },
+    monk_martial_hollow_palm: {
+      budget: {
+        weapon: 'crackling_quarterstaff',
+        offhand: '__two_handed__',
+        tierNoteRu: 'На старте качайтесь с боевым посохом; освобождайте оба слота рук только после открытия «Пустой ладони» (Hollow Palm) и набора ЭЩ/Уклонения.',
+      },
+      mid: {
+        tierNoteRu: 'Оба слота рук пустые под Hollow Palm — урон и скорость атаки масштабируются от брони и амулета.',
+      },
+    },
+    ranger_deadeye_arcane_barrage: {
+      budget: {
+        offhand: 'penetrating_quiver',
+        tierNoteRu: 'В актах используйте обычный колчан пронзающих стрел; на Жезл молнии переходите после взятия Arcane Archery к этапу «Средний (Т10)».',
+      },
+    },
+    druid_shaman_lord_of_wilds: {
+      budget: {
+        offhand: '__two_handed__',
+        tierNoteRu: 'До взятия ключевого таланта Lord of the Wilds используйте Талисман двуручно; редкий Скипетр добавляется на этапе «Средний (Т10)».',
+      },
+    },
+    huntress_ritualist_bleed: {
+      budget: {
+        ring3: null,
+        tierNoteRu: 'Третий слот кольца открывается после Испытания Восхождения («Неосквернённая плоть») к этапу «Средний (Т10)».',
+      },
+    },
   };
 
   const SLOT_META = {
@@ -3079,6 +3198,99 @@
     charm3: { labelRu: 'Оберег III', labelEn: 'Charm III' },
   };
 
+  function tierRank(tierKey) {
+    return tierKey === 'budget' ? 0 : tierKey === 'mid' ? 1 : 2;
+  }
+
+  function downgradeItemForTier(itemId, tierKey, classId) {
+    if (!itemId || itemId === '__two_handed__') return itemId;
+    const rule = UNIQUE_FALLBACKS[itemId];
+    if (!rule) return itemId;
+    if (tierRank(tierKey) < tierRank(rule.minTier)) {
+      return (rule.byClass && rule.byClass[classId]) || rule.fallback;
+    }
+    return itemId;
+  }
+
+  function resolveTierLoadout(baseLoadout, buildId, classId, tierKey) {
+    const out = {
+      ...baseLoadout,
+      charms: Array.isArray(baseLoadout.charms) ? baseLoadout.charms.slice() : ['stone_charm', 'thawing_charm', 'ruby_charm'],
+    };
+    const override = BUILD_TIER_OVERRIDES[buildId]?.[tierKey];
+    let tierNoteRu = null;
+    if (override) {
+      Object.entries(override).forEach(([k, v]) => {
+        if (k === 'tierNoteRu') tierNoteRu = v;
+        else out[k] = v;
+      });
+    }
+
+    ['weapon', 'offhand', 'weapon2', 'offhand2', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2', 'ring3', 'lifeFlask', 'manaFlask'].forEach((sk) => {
+      if (out[sk] !== undefined) {
+        out[sk] = downgradeItemForTier(out[sk], tierKey, classId);
+      }
+    });
+
+    return { loadout: out, tierNoteRu };
+  }
+
+  function scaleNumberInAffix(str, factor) {
+    return String(str).replace(/(\d{2,4})(\+)?/g, (m, num, plus) => {
+      const n = Number(num);
+      if (n < 15) return m;
+      const scaled = Math.max(10, Math.round((n * factor) / 5) * 5);
+      return `${scaled}${plus || ''}`;
+    });
+  }
+
+  function buildTierAffixes(slotKey, item, rawEndgameAffixes, tierKey, isLocked, lockReasonRu, isEmpty, emptyReason) {
+    if (isLocked) return [lockReasonRu || 'Ячейка откроется на следующем этапе прогрессии.'];
+    if (isEmpty) return emptyReason ? [emptyReason] : (rawEndgameAffixes || []);
+
+    const endAffixes = (rawEndgameAffixes || []).filter((a) => a && a !== '—');
+    if (tierKey === 'endgame') return endAffixes;
+
+    if (tierKey === 'budget') {
+      const isCaster = item && ['siphoning_wand', 'withered_wand', 'chiming_staff', 'pyrophyte_staff', 'rattling_sceptre', 'crystal_focus'].includes(item.id);
+      const bySlot = {
+        weapon: isCaster
+          ? ['+1–2 к уровню профильных чар', '+45–70% Урон чарами / стихией', '+12–18% Скорость сотворения']
+          : ['+60–95% Физический урон', '+Плоский урон стихией или физой', '+10–15% Скорость атаки'],
+        offhand: isCaster
+          ? ['+120+ Энергощита / Маны', '+1 к уровню всех чар', '+Сопротивление стихиям']
+          : ['+25%+ Шанс блока / Уклонение', '+45–70 Макс. здоровье', '+15–25% Сопротивления'],
+        helmet: ['+50–70 Макс. здоровье', '+Базовая защита (Броня / Уклонение / ЭЩ)', '+20–30% Сопротивление стихии'],
+        body: ['+65–95 Макс. здоровье', '+Профильная защита для камней и Духа', '+Два стихийных сопротивления (20%+)'],
+        gloves: ['+Плоский урон к атакам или +Мана/Каст', '+10% Скорость атаки / сотворения', '+40–60 Здоровье и Резист'],
+        boots: ['+15–20% Скорость передвижения (обязательно!)', '+45–65 Макс. здоровье', '+20%+ Сопротивление стихии'],
+        belt: ['+50–70 Макс. здоровье', '+20–30 Недостающей характеристики', '+20%+ Стихийного сопротивления'],
+        amulet: ['+1 к уровню основных умений', '+15–25 Духа (при необходимости)', '+45+ Здоровье и Атрибуты'],
+        ring1: ['+Плоский урон или +Мана/Реген', '+40–55 Макс. здоровье', '+25%+ Стихийных сопротивлений'],
+        ring2: ['+Плоский урон или +Мана/Реген', '+40–55 Макс. здоровье', '+25%+ Стихийных сопротивлений'],
+        ring3: ['Ячейка откроется после 1-го Восхождения Ритуалистки'],
+        lifeFlask: ['Мгновенное восстановление части HP', 'Ускоренное пополнение зарядов'],
+        manaFlask: ['Стабильное восстановление маны в бою', 'Сниженный расход зарядов'],
+        charm1: ['Автоматическое снятие оглушения / заморозки в актах'],
+      };
+      return bySlot[slotKey] || endAffixes;
+    }
+
+    // tierKey === 'mid'
+    return endAffixes.map((line) => {
+      if (/уровень.*(4–5|5–6|6–7|\+3|\+4)/i.test(line)) {
+        return line.replace(/4–5|5–6|6–7/g, '2–3').replace(/\+3|\+4/g, '+2');
+      }
+      if (/скорость.*30|35%/i.test(line)) {
+        return line.replace(/30–35%|35%|30%/g, '25%');
+      }
+      if (/1000\+|1200\+|1300\+|1400\+|1500\+|1800\+|2000\+|800\+|750\+|700\+|600\+|500\+/i.test(line)) {
+        return scaleNumberInAffix(line, 0.72);
+      }
+      return line;
+    });
+  }
+
   function scaleBaseStat(stat, scale) {
     if (!stat.tierScale) return stat.value;
     if (typeof stat.value === 'number') {
@@ -3099,8 +3311,34 @@
     return order[index] || 'weapon';
   }
 
-  function createSlotPayload(slotKey, itemId, affixes, tierMeta, fallbackWeaponItem, emptyReason) {
+  function createSlotPayload(slotKey, itemId, affixes, tierMeta, options = {}) {
+    const {
+      fallbackWeaponItem = null,
+      emptyReason = '',
+      isLocked = false,
+      lockReasonRu = '',
+      lockBadgeRu = '',
+      tierKey = tierMeta.key || 'endgame',
+    } = options;
     const slotMeta = SLOT_META[slotKey] || { labelRu: slotKey, labelEn: slotKey };
+
+    if (isLocked) {
+      return {
+        slotKey,
+        slotLabelRu: slotMeta.labelRu,
+        slotLabelEn: slotMeta.labelEn,
+        isTwoHandGhost: false,
+        isEmpty: true,
+        isLocked: true,
+        lockBadgeRu: lockBadgeRu || 'Закрыто',
+        emptyReason: lockReasonRu || 'Ячейка откроется на следующем этапе прогрессии.',
+        item: null,
+        scaledStats: [],
+        affixes: [lockReasonRu || 'Ячейка откроется на следующем этапе прогрессии.'],
+        tierMeta,
+      };
+    }
+
     if (itemId === '__two_handed__') {
       return {
         slotKey,
@@ -3108,11 +3346,14 @@
         slotLabelEn: slotMeta.labelEn,
         isTwoHandGhost: true,
         isEmpty: false,
+        isLocked: false,
         item: fallbackWeaponItem || null,
+        scaledStats: [],
         affixes: affixes && affixes.length && affixes[0] !== '—' ? affixes : ['Слот занят двуручным оружием в основной руке'],
         tierMeta,
       };
     }
+
     if (!itemId) {
       return {
         slotKey,
@@ -3120,25 +3361,31 @@
         slotLabelEn: slotMeta.labelEn,
         isTwoHandGhost: false,
         isEmpty: true,
+        isLocked: false,
         emptyReason: emptyReason || 'Слот намеренно оставлен пустым',
         item: null,
-        affixes: affixes || [],
+        scaledStats: [],
+        affixes: buildTierAffixes(slotKey, null, affixes, tierKey, false, '', true, emptyReason),
         tierMeta,
       };
     }
+
     const item = GEAR_ITEMS[itemId] || null;
     const scaledStats = item
       ? (item.baseStatsRu || []).map((st) => ({ label: st.label, value: scaleBaseStat(st, tierMeta.scale) }))
       : [];
+    const tierAffixes = buildTierAffixes(slotKey, item, affixes, tierKey, false, '', false, '');
+
     return {
       slotKey,
       slotLabelRu: slotMeta.labelRu,
       slotLabelEn: slotMeta.labelEn,
       isTwoHandGhost: false,
       isEmpty: !item,
+      isLocked: false,
       item,
       scaledStats,
-      affixes: (affixes || []).filter((a) => a && a !== '—'),
+      affixes: tierAffixes,
       tierMeta,
     };
   }
@@ -3150,6 +3397,8 @@
   window.POE2.GearCatalog = {
     TIER_META,
     SLOT_META,
+    UNIQUE_FALLBACKS,
+    BUILD_TIER_OVERRIDES,
 
     getLoadoutForState(state) {
       const sourceBuild = (window.POE2.BUILDS || []).find((b) => b.id === state.sourceBuildId);
@@ -3159,14 +3408,16 @@
         sourceBuild &&
         sourceBuild.classId === state.classId
       ) {
-        return BUILD_LOADOUTS[state.sourceBuildId];
+        return { loadout: BUILD_LOADOUTS[state.sourceBuildId], buildId: state.sourceBuildId };
       }
-      return CLASS_DEFAULT_GEAR[state.classId] || CLASS_DEFAULT_GEAR.warrior;
+      return { loadout: CLASS_DEFAULT_GEAR[state.classId] || CLASS_DEFAULT_GEAR.warrior, buildId: null };
     },
 
-    resolveBuildEquipment(state, weaponSetNum = 1) {
-      const loadout = this.getLoadoutForState(state);
-      const tier = TIER_META[state.gearTier] || TIER_META.endgame;
+    resolveBuildEquipment(state, weaponSetNum = 1, overrideTierKey = null, includeProgression = true) {
+      const tierKey = overrideTierKey || state.gearTier || 'endgame';
+      const tier = TIER_META[tierKey] || TIER_META.endgame;
+      const { loadout: baseLoadout, buildId } = this.getLoadoutForState(state);
+      const { loadout, tierNoteRu } = resolveTierLoadout(baseLoadout, buildId, state.classId, tier.key);
       const gearArr = Array.isArray(state.gear) ? state.gear : [];
 
       const affixesBySlot = {};
@@ -3180,7 +3431,7 @@
       const wId = useSet2 ? loadout.weapon2 : loadout.weapon;
       const oId = useSet2 ? (loadout.offhand2 !== undefined ? loadout.offhand2 : null) : loadout.offhand;
 
-      const isHollowPalm = state.sourceBuildId === 'monk_martial_hollow_palm' && state.classId === 'monk';
+      const isHollowPalm = buildId === 'monk_martial_hollow_palm' && state.classId === 'monk' && tier.key !== 'budget';
       const emptyMsg = isHollowPalm
         ? 'Оружие и вторая рука должны быть пустыми для работы ключевого таланта «Пустая ладонь» (Hollow Palm).'
         : 'Слот свободен.';
@@ -3188,26 +3439,71 @@
       const weaponItem = wId ? GEAR_ITEMS[wId] : null;
       const charms = Array.isArray(loadout.charms) ? loadout.charms : ['stone_charm', 'thawing_charm', 'ruby_charm'];
 
+      const charm2Locked = tier.charmSlots < 2;
+      const charm3Locked = tier.charmSlots < 3;
+
+      const charm1Item = GEAR_ITEMS[charms[0] || 'stone_charm'];
+      const charm2Item = GEAR_ITEMS[charms[1] || 'thawing_charm'];
+      const charm3Item = GEAR_ITEMS[charms[2] || 'ruby_charm'];
+      const charmHint = (cItem) => (cItem && cItem.baseStatsRu && cItem.baseStatsRu[0] ? [cItem.baseStatsRu[0].value] : ['Авто-срабатывание в бою']);
+      const manaFlaskAffixes = loadout.manaFlask === 'melting_maelstrom'
+        ? ['Мгновенное восполнение 100% маны', 'Сброс перезарядки при убийстве']
+        : ['Ускоренное восполнение маны', 'Сниженный расход зарядов'];
+      const lifeFlaskAffixes = (affixesBySlot.lifeFlask || []).some((x) => /маны|mana/i.test(x))
+        ? ['Мгновенное восстановление HP', 'Снятие кровотечения / горения']
+        : affixesBySlot.lifeFlask;
+
       const slots = {
-        weapon: createSlotPayload('weapon', wId, affixesBySlot.weapon, tier, null, emptyMsg),
-        offhand: createSlotPayload('offhand', oId, affixesBySlot.offhand, tier, weaponItem, emptyMsg),
-        helmet: createSlotPayload('helmet', loadout.helmet, affixesBySlot.helmet, tier),
-        body: createSlotPayload('body', loadout.body, affixesBySlot.body, tier),
-        gloves: createSlotPayload('gloves', loadout.gloves, affixesBySlot.gloves, tier),
-        boots: createSlotPayload('boots', loadout.boots, affixesBySlot.boots, tier),
-        belt: createSlotPayload('belt', loadout.belt, affixesBySlot.belt, tier),
-        amulet: createSlotPayload('amulet', loadout.amulet, affixesBySlot.amulet, tier),
-        ring1: createSlotPayload('ring1', loadout.ring1, affixesBySlot.ring1, tier),
-        ring2: createSlotPayload('ring2', loadout.ring2, affixesBySlot.ring1, tier),
-        lifeFlask: createSlotPayload('lifeFlask', loadout.lifeFlask, affixesBySlot.lifeFlask, tier),
-        manaFlask: createSlotPayload('manaFlask', loadout.manaFlask, affixesBySlot.lifeFlask, tier),
-        charm1: createSlotPayload('charm1', charms[0] || 'stone_charm', ['Авто-срабатывание в бою'], tier),
-        charm2: createSlotPayload('charm2', charms[1] || 'thawing_charm', ['Авто-срабатывание в бою'], tier),
-        charm3: createSlotPayload('charm3', charms[2] || 'ruby_charm', ['Авто-срабатывание в бою'], tier),
+        weapon: createSlotPayload('weapon', wId, affixesBySlot.weapon, tier, { emptyReason: emptyMsg, tierKey: tier.key }),
+        offhand: createSlotPayload('offhand', oId, affixesBySlot.offhand, tier, { fallbackWeaponItem: weaponItem, emptyReason: emptyMsg, tierKey: tier.key }),
+        helmet: createSlotPayload('helmet', loadout.helmet, affixesBySlot.helmet, tier, { tierKey: tier.key }),
+        body: createSlotPayload('body', loadout.body, affixesBySlot.body, tier, { tierKey: tier.key }),
+        gloves: createSlotPayload('gloves', loadout.gloves, affixesBySlot.gloves, tier, { tierKey: tier.key }),
+        boots: createSlotPayload('boots', loadout.boots, affixesBySlot.boots, tier, { tierKey: tier.key }),
+        belt: createSlotPayload('belt', loadout.belt, affixesBySlot.belt, tier, { tierKey: tier.key }),
+        amulet: createSlotPayload('amulet', loadout.amulet, affixesBySlot.amulet, tier, { tierKey: tier.key }),
+        ring1: createSlotPayload('ring1', loadout.ring1, affixesBySlot.ring1, tier, { tierKey: tier.key }),
+        ring2: createSlotPayload('ring2', loadout.ring2, affixesBySlot.ring1, tier, { tierKey: tier.key }),
+        lifeFlask: createSlotPayload('lifeFlask', loadout.lifeFlask, lifeFlaskAffixes, tier, { tierKey: tier.key }),
+        manaFlask: createSlotPayload('manaFlask', loadout.manaFlask, manaFlaskAffixes, tier, { tierKey: tier.key }),
+        charm1: createSlotPayload('charm1', charms[0] || 'stone_charm', charmHint(charm1Item), tier, { tierKey: tier.key }),
+        charm2: createSlotPayload('charm2', charms[1] || 'thawing_charm', charmHint(charm2Item), tier, {
+          tierKey: tier.key,
+          isLocked: charm2Locked,
+          lockBadgeRu: 'Т10',
+          lockReasonRu: '2-я ячейка оберега открывается к этапу «Средний (Т10)» после задания в кампании и на поясах 65+ уровня.',
+        }),
+        charm3: createSlotPayload('charm3', charms[2] || 'ruby_charm', charmHint(charm3Item), tier, {
+          tierKey: tier.key,
+          isLocked: charm3Locked,
+          lockBadgeRu: 'Т15+',
+          lockReasonRu: '3-я ячейка оберега открывается в «Топ Эндгейме (Т15+)» на поясах высокого уровня с 3 гнездами.',
+        }),
       };
 
-      if (state.ascendancyId === 'ritualist' || loadout.ring3) {
-        slots.ring3 = createSlotPayload('ring3', loadout.ring3 || loadout.ring1, affixesBySlot.ring1, tier);
+      if (state.ascendancyId === 'ritualist' || baseLoadout.ring3) {
+        const ring3Locked = tier.key === 'budget' && loadout.ring3 === null;
+        slots.ring3 = createSlotPayload('ring3', loadout.ring3 || loadout.ring1, affixesBySlot.ring1, tier, {
+          tierKey: tier.key,
+          isLocked: ring3Locked,
+          lockBadgeRu: 'Восх.',
+          lockReasonRu: 'Третье кольцо открывается талантом Восхождения Ритуалистки «Неосквернённая плоть» к этапу «Средний (Т10)».',
+        });
+      }
+
+      if (includeProgression) {
+        const allTiers = {
+          budget: tier.key === 'budget' ? { slots } : this.resolveBuildEquipment(state, weaponSetNum, 'budget', false),
+          mid: tier.key === 'mid' ? { slots } : this.resolveBuildEquipment(state, weaponSetNum, 'mid', false),
+          endgame: tier.key === 'endgame' ? { slots } : this.resolveBuildEquipment(state, weaponSetNum, 'endgame', false),
+        };
+        Object.keys(slots).forEach((sk) => {
+          slots[sk].stageProgression = {
+            budget: allTiers.budget.slots[sk],
+            mid: allTiers.mid.slots[sk],
+            endgame: allTiers.endgame.slots[sk],
+          };
+        });
       }
 
       return {
@@ -3215,7 +3511,26 @@
         hasWeaponSet2,
         weaponSet: useSet2 ? 2 : 1,
         tier,
+        tierNoteRu,
       };
+    },
+
+    resolveAllTiersComparison(state, weaponSetNum = 1) {
+      const budget = this.resolveBuildEquipment(state, weaponSetNum, 'budget', false);
+      const mid = this.resolveBuildEquipment(state, weaponSetNum, 'mid', false);
+      const endgame = this.resolveBuildEquipment(state, weaponSetNum, 'endgame', false);
+
+      const keys = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'];
+      if (endgame.slots.ring3) keys.push('ring3');
+      keys.push('lifeFlask', 'manaFlask', 'charm1', 'charm2', 'charm3');
+
+      return keys.map((sk) => ({
+        slotKey: sk,
+        slotLabelRu: (SLOT_META[sk] && SLOT_META[sk].labelRu) || sk,
+        budget: budget.slots[sk],
+        mid: mid.slots[sk],
+        endgame: endgame.slots[sk],
+      }));
     },
 
     getGearEntryMeta(gearEntry, index, state, weaponSetNum = 1) {
