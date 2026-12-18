@@ -293,6 +293,11 @@
       state.allocatedNodes = [String(cls.startNodeId)];
       state.allocatedAscNodes = [getRealAscStartId(cls, firstAsc)];
       state.ascendancyOrder = [];
+      const classMatch = window.POE2.BUILDS.find((b) => b.classId === cls.id);
+      if (classMatch && Array.isArray(classMatch.gear)) {
+        state.gear = deepClone(classMatch.gear);
+      }
+      state.gearStats = window.POE2.TreeUtils.getDefaultGearProfile(cls, state.gearTier);
       notify('classChanged');
     },
 

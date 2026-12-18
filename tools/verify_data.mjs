@@ -14,6 +14,7 @@ const DATA_FILES = [
   'js/data/treeI18n.js',
   'js/data/jewels.js',
   'js/data/passiveTree.js',
+  'js/data/gearCatalog.js',
   'js/data/builds.js',
   'js/engine/shareCodec.js',
   'js/engine/state.js',
@@ -58,7 +59,16 @@ for (const relPath of DATA_FILES) {
   vm.runInContext(code, sandbox, { filename: relPath });
 }
 
-const { CLASSES = [], BUILDS = [], GEMS = {}, GemLookup = {}, PASSIVE_TREE = {} } = windowStub.POE2;
+const {
+  CLASSES = [],
+  BUILDS = [],
+  GEMS = {},
+  GemLookup = {},
+  PASSIVE_TREE = {},
+  GEAR_ITEMS = {},
+  CLASS_DEFAULT_GEAR = {},
+  BUILD_LOADOUTS = {},
+} = windowStub.POE2;
 const nodeMap = PASSIVE_TREE.nodeMap || {};
 const errors = [];
 
@@ -159,8 +169,78 @@ for (const cat of ['active', 'spirit', 'support']) {
 const authorBuilds = BUILDS.filter((b) => b.tier === 'S+').length;
 const totalGems = Object.keys(GemLookup).length;
 
+let validGearIcons = 0;
+const gearEntries = Object.values(GEAR_ITEMS);
+for (const item of gearEntries) {
+  if (!item.nameRu || !item.nameEn || !item.itemClassRu) {
+    errors.push(`GearItem ${item.id}: missing nameRu, nameEn, or itemClassRu`);
+  }
+  if (!item.iconImg || !item.iconImg.startsWith('assets/gear/')) {
+    errors.push(`GearItem ${item.id}: invalid iconImg "${item.iconImg}"`);
+    continue;
+  }
+  const iconAbs = path.join(rootDir, item.iconImg);
+  if (!fs.existsSync(iconAbs)) {
+    errors.push(`GearItem ${item.id}: missing icon file "${item.iconImg}"`);
+    continue;
+  }
+  const buf = fs.readFileSync(iconAbs);
+  const isWebp =
+    buf.length > 100 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP';
+  if (!isWebp) {
+    errors.push(`GearItem ${item.id}: invalid or corrupt WebP "${item.iconImg}" (${buf.length} bytes)`);
+    continue;
+  }
+  validGearIcons++;
+}
+
+function validateLoadout(label, loadout) {
+  if (!loadout) {
+    errors.push(`${label}: missing loadout`);
+    return;
+  }
+  const slotKeys = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2', 'lifeFlask', 'manaFlask'];
+  for (const sk of slotKeys) {
+    if (!(sk in loadout)) {
+      errors.push(`${label}: missing slot "${sk}"`);
+      continue;
+    }
+    const val = loadout[sk];
+    if (val !== null && val !== '__two_handed__' && !GEAR_ITEMS[val]) {
+      errors.push(`${label}: slot "${sk}" references unknown itemId "${val}"`);
+    }
+  }
+  if (loadout.weapon2 && !GEAR_ITEMS[loadout.weapon2]) {
+    errors.push(`${label}: weapon2 references unknown itemId "${loadout.weapon2}"`);
+  }
+  if (loadout.offhand2 && loadout.offhand2 !== '__two_handed__' && !GEAR_ITEMS[loadout.offhand2]) {
+    errors.push(`${label}: offhand2 references unknown itemId "${loadout.offhand2}"`);
+  }
+  if (loadout.ring3 && !GEAR_ITEMS[loadout.ring3]) {
+    errors.push(`${label}: ring3 references unknown itemId "${loadout.ring3}"`);
+  }
+  if (!Array.isArray(loadout.charms) || loadout.charms.length < 3) {
+    errors.push(`${label}: charms must have at least 3 entries`);
+  } else {
+    for (const cid of loadout.charms) {
+      if (!GEAR_ITEMS[cid]) {
+        errors.push(`${label}: unknown charm itemId "${cid}"`);
+      }
+    }
+  }
+}
+
+for (const cls of CLASSES) {
+  validateLoadout(`ClassDefault ${cls.id}`, CLASS_DEFAULT_GEAR[cls.id]);
+}
+for (const b of BUILDS) {
+  validateLoadout(`BuildLoadout ${b.id}`, BUILD_LOADOUTS[b.id]);
+}
+
 console.log(
-  `Classes: ${CLASSES.length} Builds: ${BUILDS.length} AuthorBuilds: ${authorBuilds} Gems: ${totalGems} Icons: ${validIcons} Errors: ${errors.length}`
+  `Classes: ${CLASSES.length} Builds: ${BUILDS.length} AuthorBuilds: ${authorBuilds} Gems: ${totalGems} Icons: ${validIcons} GearItems: ${gearEntries.length} GearIcons: ${validGearIcons} Errors: ${errors.length}`
 );
 if (errors.length > 0) {
   for (const err of errors) console.error('ERROR:', err);
