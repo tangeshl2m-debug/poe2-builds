@@ -59,8 +59,13 @@
       mode: 'curated', // 'curated' | 'custom'
       sourceBuildId: firstBuild.id,
       customBuildId: null,
+      editingCommunityId: null,
       stage: 'endgame', // 'acts' | 'cruel' | 'endgame'
       title: firstBuild.title,
+      subtitle: firstBuild.subtitle || '',
+      description: firstBuild.levelingNotes || '',
+      tags: deepClone(firstBuild.tags || []),
+      authorName: '',
       classId: cls.id,
       ascendancyId: asc.id,
       allocatedNodes: deepClone(firstBuild.stages.endgame.nodes).map(String),
@@ -181,8 +186,13 @@
       state.mode = 'curated';
       state.sourceBuildId = b.id;
       state.customBuildId = null;
+      state.editingCommunityId = null;
       state.stage = 'endgame';
       state.title = b.title;
+      state.subtitle = b.subtitle || '';
+      state.description = b.levelingNotes || '';
+      state.tags = deepClone(b.tags || []);
+      state.authorName = '';
       state.classId = cls.id;
       state.ascendancyId = asc.id;
       state.stagesSnapshot = deepClone(b.stages);
@@ -567,6 +577,10 @@
       return {
         format: 'exile-forge-poe2-v1',
         title: state.title,
+        subtitle: state.subtitle || '',
+        description: state.description || '',
+        tags: Array.isArray(state.tags) ? state.tags.slice() : [],
+        authorName: state.authorName || '',
         classId: state.classId,
         ascendancyId: state.ascendancyId,
         sourceBuildId: state.sourceBuildId,
@@ -594,8 +608,13 @@
 
       state.mode = 'custom';
       state.customBuildId = 'custom_' + Date.now();
+      state.editingCommunityId = rawObj.editingCommunityId || null;
       state.sourceBuildId = baseBuild.id;
-      state.title = String(rawObj.title || 'Импортированный билд').slice(0, 64);
+      state.title = String(rawObj.title || 'Импортированный билд').slice(0, 120);
+      state.subtitle = String(rawObj.subtitle || '').slice(0, 180);
+      state.description = String(rawObj.description || '').slice(0, 4000);
+      state.tags = Array.isArray(rawObj.tags) ? rawObj.tags.map(String) : [];
+      state.authorName = String(rawObj.authorName || '');
       state.classId = cls.id;
       state.ascendancyId = asc.id;
       state.stage = rawObj.stage || 'endgame';
@@ -616,6 +635,81 @@
       state.gear = deepClone(baseBuild.gear);
       state.rotation = deepClone(baseBuild.rotation);
       notify('buildLoaded');
+    },
+
+    setCustomMeta(fields) {
+      if (!fields || typeof fields !== 'object') return;
+      this.ensureCustomMode();
+      if (fields.title !== undefined) state.title = String(fields.title).slice(0, 120);
+      if (fields.subtitle !== undefined) state.subtitle = String(fields.subtitle).slice(0, 180);
+      if (fields.description !== undefined) state.description = String(fields.description).slice(0, 4000);
+      if (fields.tags !== undefined && Array.isArray(fields.tags)) {
+        state.tags = fields.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 6);
+      }
+      if (fields.editingCommunityId !== undefined) {
+        state.editingCommunityId = fields.editingCommunityId || null;
+      }
+      notify('metaChanged');
+    },
+
+    startBlankCustomBuild(classId, ascId, customTitle, switchTab) {
+      const cls = getClassById(classId);
+      const asc = getAscendancyById(cls, ascId);
+      const classFallback = window.POE2.BUILDS.find((b) => b.classId === cls.id) || window.POE2.BUILDS[0];
+
+      state.mode = 'custom';
+      state.customBuildId = 'custom_' + Date.now();
+      state.editingCommunityId = null;
+      state.sourceBuildId = classFallback.id;
+      state.stage = 'endgame';
+      state.title = String(customTitle || ('Мой билд — ' + cls.nameRu)).slice(0, 120);
+      state.subtitle = asc.nameRu + ' · Пользовательская сборка';
+      state.description = '';
+      state.tags = ['Авторский'];
+      state.authorName = '';
+      state.classId = cls.id;
+      state.ascendancyId = asc.id;
+      state.allocatedNodes = [String(cls.startNodeId)];
+      state.weaponSetMode = 'main';
+      state.weaponSet1Nodes = [];
+      state.weaponSet2Nodes = [];
+      state.jewels = {};
+      state.gearTier = 'endgame';
+      state.gearStats = window.POE2.TreeUtils.getDefaultGearProfile(cls, 'endgame');
+      state.allocatedAscNodes = [getRealAscStartId(cls, asc)];
+      state.ascendancyOrder = [];
+      state.skills = {
+        active: [],
+        spiritAuras: [],
+        spiritBudget: 100
+      };
+      state.stagesSnapshot = deepClone(classFallback.stages);
+      state.gear = deepClone(classFallback.gear);
+      state.rotation = ['Соберите связки камней на вкладке «Скилы и связки» и отметьте узлы на «Древе пассивок».'];
+      state.pros = ['Гибкая настройка с нуля'];
+      state.cons = [];
+      state.levelingNotes = '';
+      state.treeOptions.tourIndex = 0;
+
+      if (switchTab) state.activeTab = switchTab;
+      notify('buildLoaded');
+    },
+
+    loadCommunityBuild(record, switchTab) {
+      if (!record || !record.payload) return;
+      const merged = Object.assign({}, record.payload, {
+        title: record.title || record.payload.title,
+        subtitle: record.subtitle || record.payload.subtitle || '',
+        description: record.description || record.payload.description || '',
+        tags: Array.isArray(record.tags) ? record.tags : (record.payload.tags || []),
+        authorName: record.authorName || record.payload.authorName || '',
+        editingCommunityId: record.id
+      });
+      this.importBuildPayload(merged);
+      if (switchTab) {
+        state.activeTab = switchTab;
+        notify('tab');
+      }
     },
 
     importPoB2State(parsed) {
@@ -640,6 +734,23 @@
         }
       } catch (err) {
         console.warn('Share hash decode error:', err);
+      }
+      return false;
+    },
+
+    async loadFromCommunityHash() {
+      if (!window.location.hash || !window.location.hash.startsWith('#community=')) return false;
+      const id = decodeURIComponent(window.location.hash.slice('#community='.length)).trim();
+      if (!id || !window.POE2.CommunityService) return false;
+      try {
+        const rec = await window.POE2.CommunityService.getBuildById(id);
+        if (rec) {
+          this.loadCommunityBuild(rec, 'community');
+          window.POE2.showToast(`Билд сообщества «${rec.title}» открыт!`);
+          return true;
+        }
+      } catch (err) {
+        console.warn('Community hash load error:', err);
       }
       return false;
     }

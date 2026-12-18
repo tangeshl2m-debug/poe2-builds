@@ -16,7 +16,9 @@ const DATA_FILES = [
   'js/data/passiveTree.js',
   'js/data/gearCatalog.js',
   'js/data/builds.js',
+  'js/config/supabaseConfig.js',
   'js/engine/shareCodec.js',
+  'js/engine/communityService.js',
   'js/engine/state.js',
 ];
 
@@ -280,6 +282,44 @@ for (const b of BUILDS) {
   if (!Array.isArray(cmpRows) || cmpRows.length < 15) {
     errors.push(`Roadmap ${b.id}: expected >=15 rows, got ${cmpRows?.length}`);
   }
+}
+
+// Check CommunityService & Custom Build State
+const { CommunityService, Store } = sandbox.window.POE2;
+if (!CommunityService || typeof CommunityService.getMode !== 'function') {
+  errors.push('CommunityService missing or invalid');
+} else {
+  if (CommunityService.getMode() !== 'local') {
+    errors.push(`Expected default CommunityService mode 'local', got '${CommunityService.getMode()}'`);
+  }
+  await CommunityService.init();
+  const regRes = await CommunityService.signUp('verify@exileforge.test', 'secret123', 'TestExile');
+  if (!regRes?.user?.id || regRes.user.email !== 'verify@exileforge.test') {
+    errors.push('CommunityService.signUp local fallback failed');
+  }
+  Store.startBlankCustomBuild('ranger', 'deadeye', 'Test Blank Ranger', 'community');
+  if (Store.getState().allocatedNodes.length !== 1 || Store.getState().skills.active.length !== 0) {
+    errors.push('Store.startBlankCustomBuild did not reset nodes/skills cleanly');
+  }
+  const pub = await CommunityService.publishBuild({
+    title: 'Smoke Test Build',
+    subtitle: 'Deadeye Check',
+    description: 'Testing publish pipeline',
+    classId: 'ranger',
+    ascendancyId: 'deadeye',
+    tags: ['Авторский'],
+    isPublic: true,
+    payload: Store.exportBuildPayload(),
+  });
+  if (!pub?.id || pub.likesCount !== 0) {
+    errors.push('CommunityService.publishBuild failed in local mode');
+  }
+  const liked = await CommunityService.toggleLike(pub.id);
+  if (!liked.liked || liked.likesCount !== 1) {
+    errors.push('CommunityService.toggleLike failed in local mode');
+  }
+  await CommunityService.deleteBuild(pub.id);
+  await CommunityService.signOut();
 }
 
 console.log(

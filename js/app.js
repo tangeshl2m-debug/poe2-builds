@@ -53,6 +53,15 @@
       modeBadge.className = `mode-badge ${state.mode === 'custom' ? 'mode-badge--custom' : 'mode-badge--curated'}`;
       modeBadge.textContent = state.mode === 'custom' ? 'Свой билд' : 'Встроенный гайд';
     }
+    const authBtn = document.getElementById('btn-auth-account');
+    if (authBtn && window.POE2.CommunityService) {
+      const user = window.POE2.CommunityService.getUser();
+      authBtn.textContent = user ? `● ${user.displayName}` : 'Аккаунт';
+      authBtn.classList.toggle('is-signed-in', Boolean(user));
+      authBtn.title = user
+        ? `Вы вошли как ${user.displayName} (${user.email})`
+        : 'Войти или зарегистрироваться по Email';
+    }
 
     // Sidebar Class Crest & Selects
     const crestBox = document.getElementById('sidebar-class-crest');
@@ -224,7 +233,8 @@
       classes: { el: document.getElementById('view-classes'), renderer: window.POE2.ClassBuildsView },
       tree: { el: document.getElementById('view-tree'), renderer: window.POE2.TreeView },
       skills: { el: document.getElementById('view-skills'), renderer: window.POE2.SkillsView },
-      guide: { el: document.getElementById('view-guide'), renderer: window.POE2.GearGuideView }
+      guide: { el: document.getElementById('view-guide'), renderer: window.POE2.GearGuideView },
+      community: { el: document.getElementById('view-community'), renderer: window.POE2.CommunityView }
     };
 
     Object.entries(viewMap).forEach(([key, cfg]) => {
@@ -498,7 +508,7 @@
     });
   }
 
-  function init() {
+  async function init() {
     const store = window.POE2.Store;
 
     // Bind static UI controls
@@ -558,6 +568,16 @@
       window.POE2.showToast(`Билд «${store.getState().title}» сохранён в список «Мои билды».`);
     });
 
+    document.getElementById('btn-auth-account')?.addEventListener('click', () => {
+      const service = window.POE2.CommunityService;
+      const user = service ? service.getUser() : null;
+      if (user) {
+        store.setActiveTab('community');
+      } else if (window.POE2.CommunityView) {
+        window.POE2.CommunityView.openAuthModal('signin');
+      }
+    });
+
     document.getElementById('btn-toggle-lang')?.addEventListener('click', () => {
       store.toggleLang();
     });
@@ -584,17 +604,32 @@
       if (e.key === 'Escape') window.POE2.closeModal();
     });
 
-    // Subscribe to Store changes
+    // Subscribe to Store & CommunityService changes
     store.subscribe(() => {
       renderHeaderAndSidebar();
       renderActiveTabView();
     });
 
-    // Initial Render + check #build= share hash
+    if (window.POE2.CommunityService) {
+      window.POE2.CommunityService.subscribe(() => {
+        if (window.POE2.CommunityView) window.POE2.CommunityView.markDirty();
+        renderHeaderAndSidebar();
+        if (store.getState().activeTab === 'community') {
+          renderActiveTabView();
+        }
+      });
+    }
+
+    // Initial Render + Community Init + check #build= / #community= hashes
     renderHeaderAndSidebar();
     renderActiveTabView();
+    if (window.POE2.CommunityService) {
+      await window.POE2.CommunityService.init();
+    }
     if (window.location.hash && window.location.hash.startsWith('#build=')) {
-      store.loadFromShareHash();
+      await store.loadFromShareHash();
+    } else if (window.location.hash && window.location.hash.startsWith('#community=')) {
+      await store.loadFromCommunityHash();
     }
   }
 
