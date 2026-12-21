@@ -2720,7 +2720,30 @@
   gap: 4px;
 }
 
-/* Studio Sub-tabs, Full Item DB Picker & Inline Editors (v3.7) */
+/* Studio Sub-tabs, Full Item DB Picker & Inline Editors (v3.7–v3.9) */
+.builder-studio__grid--wide {
+  grid-template-columns: 1fr;
+}
+
+.studio-tree-host {
+  position: relative;
+  height: 620px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-iron);
+  background: #0d0c0b;
+}
+
+.studio-tree-host .tree-workspace {
+  height: 100%;
+  min-height: 100%;
+}
+
+.studio-gear-slot.is-empty-slot {
+  border-style: dashed;
+  opacity: 0.9;
+}
+
 .studio-subtabs {
   display: flex;
   flex-wrap: wrap;

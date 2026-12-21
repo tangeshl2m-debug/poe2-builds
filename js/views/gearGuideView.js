@@ -785,10 +785,11 @@
       });
     },
 
-    openItemPicker(slotKey, tierKey) {
+    openItemPicker(slotKey, tierKey, targetStore) {
       const i18n = window.POE2.I18n;
       const t = (k, v) => (i18n ? i18n.t(k, v) : k);
-      const store = window.POE2.Store;
+      const store = targetStore || window.POE2.Store;
+      const isBlankMode = Boolean(store.getState().blankEquipment);
       const isEn = store.getState().lang === 'en';
       const catalog = window.POE2.GearCatalog;
       const dbMeta = (window.POE2.ITEMS_DB && window.POE2.ITEMS_DB.meta) || null;
@@ -821,7 +822,7 @@
           <div id="item-picker-count" class="muted-note"></div>
           <div id="item-picker-list" class="item-picker-list"></div>
           <div class="item-picker-footer">
-            <button type="button" class="btn btn--ghost btn--sm" id="item-picker-default">${escapeHtml(t('common.default'))}</button>
+            ${!isBlankMode ? `<button type="button" class="btn btn--ghost btn--sm" id="item-picker-default">${escapeHtml(t('common.default'))}</button>` : ''}
             <button type="button" class="btn btn--danger-ghost btn--sm" id="item-picker-clear">${escapeHtml(t('common.clearSlot'))}</button>
           </div>
         </div>

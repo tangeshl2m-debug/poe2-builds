@@ -3475,9 +3475,14 @@
     resolveBuildEquipment(state, weaponSetNum = 1, overrideTierKey = null, includeProgression = true) {
       const tierKey = overrideTierKey || state.gearTier || 'endgame';
       const tier = TIER_META[tierKey] || TIER_META.endgame;
-      const { loadout: baseLoadout, buildId } = this.getLoadoutForState(state);
-      const { loadout, tierNoteRu } = resolveTierLoadout(baseLoadout, buildId, state.classId, tier.key);
-      const gearArr = Array.isArray(state.gear) ? state.gear : [];
+      const isBlank = Boolean(state.blankEquipment);
+      const { loadout: baseLoadout, buildId } = isBlank
+        ? { loadout: { weapon: null, offhand: null, helmet: null, body: null, gloves: null, boots: null, belt: null, amulet: null, ring1: null, ring2: null, lifeFlask: null, manaFlask: null, charms: [null, null, null] }, buildId: null }
+        : this.getLoadoutForState(state);
+      const { loadout, tierNoteRu } = isBlank
+        ? { loadout: baseLoadout, tierNoteRu: '' }
+        : resolveTierLoadout(baseLoadout, buildId, state.classId, tier.key);
+      const gearArr = isBlank ? [] : (Array.isArray(state.gear) ? state.gear : []);
 
       const affixesBySlot = {};
       gearArr.forEach((g, idx) => {
@@ -3515,12 +3520,12 @@
 
       const charms = Array.isArray(loadout.charms) ? loadout.charms : ['stone_charm', 'thawing_charm', 'ruby_charm'];
 
-      const charm2Locked = tier.charmSlots < 2 && !isSlotCustom('charm2');
-      const charm3Locked = tier.charmSlots < 3 && !isSlotCustom('charm3');
+      const charm2Locked = !isBlank && tier.charmSlots < 2 && !isSlotCustom('charm2');
+      const charm3Locked = !isBlank && tier.charmSlots < 3 && !isSlotCustom('charm3');
 
-      const c1Id = pickSlotId('charm1', charms[0] || 'stone_charm');
-      const c2Id = pickSlotId('charm2', charms[1] || 'thawing_charm');
-      const c3Id = pickSlotId('charm3', charms[2] || 'ruby_charm');
+      const c1Id = pickSlotId('charm1', isBlank ? null : (charms[0] || 'stone_charm'));
+      const c2Id = pickSlotId('charm2', isBlank ? null : (charms[1] || 'thawing_charm'));
+      const c3Id = pickSlotId('charm3', isBlank ? null : (charms[2] || 'ruby_charm'));
       const charm1Item = resolveItemById(c1Id);
       const charm2Item = resolveItemById(c2Id);
       const charm3Item = resolveItemById(c3Id);
@@ -3565,8 +3570,8 @@
       };
 
       if (state.ascendancyId === 'ritualist' || baseLoadout.ring3 || isSlotCustom('ring3')) {
-        const ring3Locked = tier.key === 'budget' && loadout.ring3 === null && !isSlotCustom('ring3');
-        slots.ring3 = createSlotPayload('ring3', pickSlotId('ring3', loadout.ring3 || loadout.ring1), affixesBySlot.ring1, tier, {
+        const ring3Locked = !isBlank && tier.key === 'budget' && loadout.ring3 === null && !isSlotCustom('ring3');
+        slots.ring3 = createSlotPayload('ring3', pickSlotId('ring3', isBlank ? null : (loadout.ring3 || loadout.ring1)), affixesBySlot.ring1, tier, {
           tierKey: tier.key,
           isLocked: ring3Locked,
           lockBadgeRu: 'Восх.',

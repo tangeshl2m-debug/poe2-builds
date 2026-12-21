@@ -22,6 +22,7 @@ const DATA_FILES = [
   'js/engine/communityService.js',
   'js/engine/i18n.js',
   'js/engine/state.js',
+  'js/engine/studioStore.js',
 ];
 
 const storageMap = new Map();
@@ -377,6 +378,48 @@ if (!CommunityService || typeof CommunityService.getMode !== 'function') {
   }
 
   Store.startBlankCustomBuild('ranger', 'deadeye', 'Test Blank Ranger', 'community');
+
+  // Verify StudioStore is 100% isolated from main Store
+  const StudioStore = sandbox.window.POE2.StudioStore;
+  if (!StudioStore || typeof StudioStore.resetBlank !== 'function') {
+    errors.push('StudioStore missing or invalid');
+  } else {
+    Store.loadCuratedBuild(BUILDS[0].id);
+    const mainTitleBefore = Store.getState().title;
+    const mainNodesBefore = Store.getState().allocatedNodes.length;
+    const mainSkillsBefore = Store.getState().skills.active.length;
+
+    StudioStore.resetBlank('monk', 'invoker');
+    StudioStore.setMeta({ title: 'Isolated Draft Test' });
+    StudioStore.setActiveGem(-1, GEMS.active[0].id);
+    StudioStore.addSpiritGem(GEMS.spirit[0].id);
+    const dbHelmet = sandbox.window.POE2.ITEMS_DB.items.find((x) => x.rarity === 'unique' && x.slotType === 'helmet');
+    StudioStore.setSlotItem('helmet', dbHelmet.id, 'endgame');
+    StudioStore.setGuideContent({ pros: ['Studio Pro'], levelingNotes: 'Studio Note' });
+
+    const studioEq = GearCatalog.resolveBuildEquipment(StudioStore.getState(), 1, 'endgame', false);
+    if (studioEq.slots.helmet?.item?.id !== dbHelmet.id || !studioEq.slots.weapon?.isEmpty || !studioEq.slots.body?.isEmpty) {
+      errors.push('StudioStore blank equipment did not isolate user-picked helmet from empty default slots');
+    }
+
+    if (
+      Store.getState().title !== mainTitleBefore ||
+      Store.getState().allocatedNodes.length !== mainNodesBefore ||
+      Store.getState().skills.active.length !== mainSkillsBefore ||
+      Store.getState().blankEquipment !== false
+    ) {
+      errors.push('StudioStore mutation leaked into main Store');
+    }
+
+    // Verify saveExternalBuild saves without mutating active build
+    const savedExt = Store.saveExternalBuild(StudioStore.exportBuildPayload());
+    if (!savedExt || Store.getState().title !== mainTitleBefore) {
+      errors.push('Store.saveExternalBuild mutated main active build');
+    }
+    Store.deleteSavedBuild(savedExt.id);
+    StudioStore.resetBlank('warrior', 'titan');
+  }
+
   const pub = await CommunityService.publishBuild({
     title: 'Smoke Test Build',
     subtitle: 'Deadeye Check',

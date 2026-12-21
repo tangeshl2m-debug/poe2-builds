@@ -311,10 +311,10 @@
       });
     },
 
-    openGemPicker(category, skillIdx, supMeta) {
+    openGemPicker(category, skillIdx, supMeta, targetStore) {
       const i18n = window.POE2.I18n;
       const t = (k, v) => (i18n ? i18n.t(k, v) : k);
-      const store = window.POE2.Store;
+      const store = targetStore || window.POE2.Store;
       const list = window.POE2.GEMS[category] || [];
       const titles = {
         active: t('skills.picker.active'),

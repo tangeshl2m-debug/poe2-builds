@@ -544,33 +544,40 @@
     const slotOrder = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'];
     if (resolved.slots.ring3) slotOrder.push('ring3');
     slotOrder.push('lifeFlask', 'manaFlask', 'charm1', 'charm2', 'charm3');
+    const en = isEnMode();
+
+    const equippedCount = slotOrder.filter((sk) => {
+      const sd = resolved.slots[sk];
+      return sd && !sd.isEmpty && !sd.isLocked && !sd.isTwoHandGhost && sd.item;
+    }).length;
 
     const slotCards = slotOrder.map((sk) => {
       const sd = resolved.slots[sk];
       if (!sd) return '';
       const item = sd.item;
       const isUnique = item && item.rarity === 'unique';
+      const isEmptySlot = sd.isEmpty && !sd.isLocked && !sd.isTwoHandGhost;
       const title = sd.isLocked
-        ? `Закрыто (${sd.lockBadgeRu || 'этап'})`
+        ? (en ? `Locked (${sd.lockBadgeRu || 'tier'})` : `Закрыто (${sd.lockBadgeRu || 'этап'})`)
         : sd.isTwoHandGhost
-          ? 'Занято (2H оружие)'
-          : sd.isEmpty || !item
-            ? 'Пусто — выбрать'
-            : (item.nameRu || item.nameEn);
+          ? (en ? 'Occupied (2H)' : 'Занято (2H оружие)')
+          : isEmptySlot || !item
+            ? tr('community.emptySlotHint')
+            : (en ? (item.nameEn || item.nameRu) : (item.nameRu || item.nameEn));
       const sub = sd.isLocked
-        ? 'Откроется позже'
+        ? (en ? 'Unlocks later' : 'Откроется позже')
         : sd.isTwoHandGhost
-          ? (item ? (item.nameRu || item.nameEn) : 'Двуручное')
+          ? (item ? (en ? (item.nameEn || item.nameRu) : (item.nameRu || item.nameEn)) : (en ? 'Two-Handed' : 'Двуручное'))
           : item
-            ? (item.itemClassRu || item.itemClassEn || '')
-            : 'Любой предмет из базы';
+            ? (en ? (item.itemClassEn || item.itemClassRu || '') : (item.itemClassRu || item.itemClassEn || ''))
+            : (en ? 'Pick from full PoE 2 DB' : 'Любой предмет из базы');
       return `
-        <button type="button" class="studio-gear-slot ${isUnique ? 'is-unique' : ''} ${sd.isCustom ? 'is-custom' : ''}" data-studio-pick-gear="${escapeHtml(sk)}" ${sd.isLocked || sd.isTwoHandGhost ? 'disabled' : ''}>
+        <button type="button" class="studio-gear-slot ${isUnique ? 'is-unique' : ''} ${sd.isCustom ? 'is-custom' : ''} ${isEmptySlot ? 'is-empty-slot' : ''}" data-studio-pick-gear="${escapeHtml(sk)}" ${sd.isLocked || sd.isTwoHandGhost ? 'disabled' : ''}>
           <span class="studio-gear-slot__thumb">
             ${sd.isLocked ? '🔒' : item ? `<img src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(title)}" loading="lazy" />` : '＋'}
           </span>
           <span class="studio-gear-slot__text">
-            <span class="studio-gear-slot__label">${escapeHtml(sd.slotLabelRu)}${sd.isCustom ? ' · Свой' : ''}</span>
+            <span class="studio-gear-slot__label">${escapeHtml(en ? (sd.slotLabelEn || sd.slotLabelRu) : sd.slotLabelRu)}${sd.isCustom ? (en ? ' · Custom' : ' · Свой') : ''}</span>
             <strong class="studio-gear-slot__name">${escapeHtml(title)}</strong>
             <span class="studio-gear-slot__sub">${escapeHtml(sub)}</span>
           </span>
@@ -582,11 +589,12 @@
       <div class="studio-gear-editor">
         <div class="studio-gear-toolbar">
           <div class="feed-scope-tabs">
-            <button type="button" class="filter-pill ${tKey === 'budget' ? 'is-active' : ''}" data-studio-gear-tier="budget">Бюджет</button>
-            <button type="button" class="filter-pill ${tKey === 'mid' ? 'is-active' : ''}" data-studio-gear-tier="mid">Средний</button>
-            <button type="button" class="filter-pill ${tKey === 'endgame' ? 'is-active' : ''}" data-studio-gear-tier="endgame">Топ Эндгейм</button>
+            <button type="button" class="filter-pill ${tKey === 'budget' ? 'is-active' : ''}" data-studio-gear-tier="budget">${escapeHtml(tr('gear.tier.budget'))}</button>
+            <button type="button" class="filter-pill ${tKey === 'mid' ? 'is-active' : ''}" data-studio-gear-tier="mid">${escapeHtml(tr('gear.tier.mid'))}</button>
+            <button type="button" class="filter-pill ${tKey === 'endgame' ? 'is-active' : ''}" data-studio-gear-tier="endgame">${escapeHtml(tr('gear.tier.endgame'))}</button>
+            <span class="tag-chip">${equippedCount} / ${slotOrder.length}</span>
           </div>
-          ${dbMeta ? `<span class="tag-chip" title="Автоматическое обновление базы PoE 2 через GitHub Actions">База PoE 2: <strong>${dbMeta.totalCount}</strong> предм. (${dbMeta.uniquesCount} уников · ${escapeHtml(dbMeta.updatedAt)})</span>` : ''}
+          ${dbMeta ? `<span class="tag-chip" title="PathOfBuilding-PoE2 + PoE 2 Trade API">${en ? 'PoE 2 DB:' : 'База PoE 2:'} <strong>${dbMeta.totalCount}</strong> (${dbMeta.uniquesCount} ${en ? 'uniques' : 'уников'} · ${escapeHtml(dbMeta.updatedAt)})</span>` : ''}
         </div>
         <div class="studio-gear-grid">${slotCards}</div>
       </div>
@@ -653,7 +661,8 @@
     }).join('');
 
     let tabBody = '';
-    if (tab === 'skills') tabBody = renderStudioSkillsTab(state, stats, gemLookup);
+    if (tab === 'tree') tabBody = `<div id="studio-tree-host" class="studio-tree-host"></div>`;
+    else if (tab === 'skills') tabBody = renderStudioSkillsTab(state, stats, gemLookup);
     else if (tab === 'gear') tabBody = renderStudioGearTab(state);
     else if (tab === 'guide') tabBody = renderStudioGuideTab(state);
     else tabBody = renderStudioBasicTab(state, cls, classes, activeTags);
@@ -664,10 +673,11 @@
         <div class="builder-studio__header">
           <div>
             <h2>${escapeHtml(tr('community.studioTitle'))}</h2>
-            <p>${escapeHtml(tr('community.studioSub'))}</p>
+            <p>${escapeHtml(tr('community.studioIsolatedNote'))}</p>
           </div>
           <div class="builder-studio__quick">
             <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-new-blank">${escapeHtml(tr('community.newBlank'))}</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="cb-btn-import-current">${escapeHtml(tr('community.importCurrent'))}</button>
             ${isEditingExisting ? `<button type="button" class="btn btn--ghost btn--sm" id="cb-btn-detach-edit">${escapeHtml(tr('community.saveAsNew'))}</button>` : ''}
           </div>
         </div>
@@ -680,12 +690,13 @@
 
         <div class="studio-subtabs" role="tablist">
           <button type="button" class="filter-pill ${tab === 'basic' ? 'is-active' : ''}" data-studio-tab="basic">${escapeHtml(tr('community.tab.basic'))}</button>
+          <button type="button" class="filter-pill ${tab === 'tree' ? 'is-active' : ''}" data-studio-tab="tree">${escapeHtml(tr('community.tab.tree'))} (${Math.max(0, state.allocatedNodes.length - 1)})</button>
           <button type="button" class="filter-pill ${tab === 'skills' ? 'is-active' : ''}" data-studio-tab="skills">${escapeHtml(tr('community.tab.skills'))} (${activeSkills.length}${spiritGems.length ? `+${spiritGems.length}` : ''})</button>
           <button type="button" class="filter-pill ${tab === 'gear' ? 'is-active' : ''}" data-studio-tab="gear">${escapeHtml(tr('community.tab.gear'))}${customGearCount ? ` · ${customGearCount}` : ''}</button>
           <button type="button" class="filter-pill ${tab === 'guide' ? 'is-active' : ''}" data-studio-tab="guide">${escapeHtml(tr('community.tab.guide'))}</button>
         </div>
 
-        <div class="builder-studio__grid">
+        <div class="builder-studio__grid ${tab === 'tree' ? 'builder-studio__grid--wide' : ''}">
           <div class="builder-studio__form">
             ${tabBody}
 
@@ -905,8 +916,8 @@
     `;
   }
 
-  function syncDraftFormToStore(container, store) {
-    const cur = store.getState();
+  function syncDraftFormToStore(container, studioStore) {
+    const cur = studioStore.getState();
 
     // Sync Basic tab fields if mounted
     const titleEl = container.querySelector('#cb-title');
@@ -917,7 +928,7 @@
       container.querySelectorAll('[data-studio-tag].is-selected').forEach((btn) => {
         selectedTags.push(btn.dataset.studioTag);
       });
-      const nextTitle = titleEl.value.trim() || cur.title;
+      const nextTitle = titleEl.value.trim();
       const nextSub = subEl.value.trim();
       const nextDesc = descEl.value;
       if (
@@ -926,7 +937,7 @@
         || nextDesc !== (cur.description || '')
         || JSON.stringify(selectedTags) !== JSON.stringify(cur.tags || [])
       ) {
-        store.setCustomMeta({
+        studioStore.setMeta({
           title: nextTitle,
           subtitle: nextSub,
           description: nextDesc,
@@ -960,7 +971,7 @@
         || JSON.stringify(nextCons) !== JSON.stringify(cur.cons || [])
         || nextLev !== (cur.levelingNotes || '')
       ) {
-        store.setGuideContent({
+        studioStore.setGuideContent({
           rotation: { clear: nextClear, boss: nextBoss },
           pros: nextPros,
           cons: nextCons,
@@ -978,19 +989,21 @@
     },
 
     render(container, storeArg) {
-      const store = storeArg || window.POE2.Store;
+      const mainStore = storeArg || window.POE2.Store;
+      const studioStore = window.POE2.StudioStore || mainStore;
       const service = window.POE2.CommunityService;
-      const state = store.getState();
+      const mainState = mainStore.getState();
+      const studioState = studioStore.getState();
       const user = service ? service.getUser() : null;
       const mode = service ? service.getMode() : 'local';
-      const cls = store.getCurrentClass();
-      const asc = store.getCurrentAscendancy();
-      const stats = store.getComputedStats();
+      const cls = studioStore.getCurrentClass();
+      const asc = studioStore.getCurrentAscendancy();
+      const stats = studioStore.getComputedStats();
 
       if (service && (!viewState.loadedOnce || viewState.dirty) && !viewState.loading) {
         refreshBuilds(false).then(() => {
-          if (store.getState().activeTab === 'community') {
-            window.POE2.CommunityView.render(container, store);
+          if (mainStore.getState().activeTab === 'community') {
+            window.POE2.CommunityView.render(container, mainStore);
           }
         });
       }
@@ -998,10 +1011,18 @@
       container.innerHTML = `
         <div class="community-page">
           ${renderTopBar(user, mode)}
-          ${renderStudio(state, stats, cls, asc, user)}
-          ${renderFeed(state, user)}
+          ${renderStudio(studioState, stats, cls, asc, user)}
+          ${renderFeed(mainState, user)}
         </div>
       `;
+
+      // Mount embedded isolated Passive Tree if Tree sub-tab is active
+      if (viewState.studioTab === 'tree') {
+        const treeHost = container.querySelector('#studio-tree-host');
+        if (treeHost && window.POE2.TreeView) {
+          window.POE2.TreeView.render(treeHost, studioStore);
+        }
+      }
 
       // Top bar events
       const signInBtn = container.querySelector('#cb-btn-signin');
@@ -1034,9 +1055,9 @@
       // Studio sub-tab switcher
       container.querySelectorAll('[data-studio-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          syncDraftFormToStore(container, store);
+          syncDraftFormToStore(container, studioStore);
           viewState.studioTab = btn.dataset.studioTab;
-          window.POE2.CommunityView.render(container, store);
+          window.POE2.CommunityView.render(container, mainStore);
         });
       });
 
@@ -1044,19 +1065,20 @@
       if (pubCheckbox) {
         pubCheckbox.addEventListener('change', () => {
           viewState.studioIsPublic = Boolean(pubCheckbox.checked);
+          studioStore.setMeta({ isPublic: Boolean(pubCheckbox.checked) });
         });
       }
 
-      // Studio Skills & Links controls
+      // Studio Skills & Links controls (isolated to studioStore)
       container.querySelector('#studio-btn-add-active')?.addEventListener('click', () => {
-        window.POE2.SkillsView.openGemPicker('active', -1, null);
+        window.POE2.SkillsView.openGemPicker('active', -1, null, studioStore);
       });
       container.querySelector('#studio-btn-add-spirit')?.addEventListener('click', () => {
-        window.POE2.SkillsView.openGemPicker('spirit', -1, null);
+        window.POE2.SkillsView.openGemPicker('spirit', -1, null, studioStore);
       });
       container.querySelectorAll('[data-studio-pick-active]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          window.POE2.SkillsView.openGemPicker('active', Number(btn.getAttribute('data-studio-pick-active')), null);
+          window.POE2.SkillsView.openGemPicker('active', Number(btn.getAttribute('data-studio-pick-active')), null, studioStore);
         });
       });
       container.querySelectorAll('[data-studio-pick-support]').forEach((btn) => {
@@ -1064,60 +1086,60 @@
           window.POE2.SkillsView.openGemPicker('support', Number(btn.getAttribute('data-skill-idx')), {
             cat: btn.getAttribute('data-studio-pick-support'),
             supIdx: Number(btn.getAttribute('data-sup-idx'))
-          });
+          }, studioStore);
         });
       });
       container.querySelectorAll('[data-studio-role]').forEach((inp) => {
         inp.addEventListener('change', () => {
-          store.updateActiveSkillMeta(Number(inp.getAttribute('data-studio-role')), { role: inp.value.trim() || 'Умение' });
+          studioStore.updateActiveSkillMeta(Number(inp.getAttribute('data-studio-role')), { role: inp.value.trim() || 'Умение' });
         });
       });
       container.querySelectorAll('[data-studio-ws]').forEach((sel) => {
         sel.addEventListener('change', () => {
-          store.updateActiveSkillMeta(Number(sel.getAttribute('data-studio-ws')), { weaponSet: sel.value });
+          studioStore.updateActiveSkillMeta(Number(sel.getAttribute('data-studio-ws')), { weaponSet: sel.value });
         });
       });
       container.querySelectorAll('[data-studio-remove-active]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          store.removeActiveSkill(Number(btn.getAttribute('data-studio-remove-active')));
+          studioStore.removeActiveSkill(Number(btn.getAttribute('data-studio-remove-active')));
         });
       });
       container.querySelectorAll('[data-studio-remove-spirit]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          store.removeSpiritGem(Number(btn.getAttribute('data-studio-remove-spirit')));
+          studioStore.removeSpiritGem(Number(btn.getAttribute('data-studio-remove-spirit')));
         });
       });
 
-      // Studio Gear controls (full PoE 2 item DB)
+      // Studio Gear controls (isolated to studioStore)
       container.querySelectorAll('[data-studio-gear-tier]').forEach((btn) => {
         btn.addEventListener('click', () => {
           viewState.studioGearTier = btn.getAttribute('data-studio-gear-tier');
-          window.POE2.CommunityView.render(container, store);
+          window.POE2.CommunityView.render(container, mainStore);
         });
       });
       container.querySelectorAll('[data-studio-pick-gear]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const sk = btn.getAttribute('data-studio-pick-gear');
-          window.POE2.GearGuideView.openItemPicker(sk, viewState.studioGearTier || 'endgame');
+          window.POE2.GearGuideView.openItemPicker(sk, viewState.studioGearTier || 'endgame', studioStore);
         });
       });
 
-      // Studio Guide apply button
+      // Studio Guide apply button (isolated to studioStore)
       container.querySelector('#cb-btn-apply-guide')?.addEventListener('click', () => {
-        syncDraftFormToStore(container, store);
-        window.POE2.showToast('Гайд и ротация сохранены в билде!');
+        syncDraftFormToStore(container, studioStore);
+        window.POE2.showToast(isEnMode() ? 'Guide & rotation saved to studio draft!' : 'Гайд и ротация сохранены в черновике конструктора!');
       });
 
-      // Studio events
+      // Studio events (isolated to studioStore)
       const classSelect = container.querySelector('#cb-class');
       if (classSelect) {
         classSelect.addEventListener('change', () => {
           const titleVal = (container.querySelector('#cb-title') || {}).value || '';
           const subVal = (container.querySelector('#cb-subtitle') || {}).value || '';
           const descVal = (container.querySelector('#cb-description') || {}).value || '';
-          store.switchClass(classSelect.value);
-          store.setCustomMeta({
-            title: titleVal || store.getState().title,
+          studioStore.switchClass(classSelect.value);
+          studioStore.setMeta({
+            title: titleVal,
             subtitle: subVal,
             description: descVal
           });
@@ -1127,8 +1149,8 @@
       const ascSelect = container.querySelector('#cb-asc');
       if (ascSelect) {
         ascSelect.addEventListener('change', () => {
-          syncDraftFormToStore(container, store);
-          store.switchAscendancy(ascSelect.value);
+          syncDraftFormToStore(container, studioStore);
+          studioStore.switchAscendancy(ascSelect.value);
         });
       }
 
@@ -1146,17 +1168,22 @@
       const newBlankBtn = container.querySelector('#cb-btn-new-blank');
       if (newBlankBtn) {
         newBlankBtn.addEventListener('click', () => {
-          const chosenClass = (container.querySelector('#cb-class') || {}).value || state.classId;
-          const chosenAsc = (container.querySelector('#cb-asc') || {}).value || state.ascendancyId;
-          store.startBlankCustomBuild(chosenClass, chosenAsc, '', 'community');
-          window.POE2.showToast('Создана чистая заготовка билда — настройте древо, скилы и описание');
+          const chosenClass = (container.querySelector('#cb-class') || {}).value || studioState.classId;
+          const chosenAsc = (container.querySelector('#cb-asc') || {}).value || studioState.ascendancyId;
+          studioStore.resetBlank(chosenClass, chosenAsc);
+          window.POE2.showToast(isEnMode() ? 'Fresh blank studio draft created (main planner untouched).' : 'Создан чистый черновик — основной билд не затронут!');
         });
       }
+
+      container.querySelector('#cb-btn-import-current')?.addEventListener('click', () => {
+        studioStore.importFromMainStore();
+        window.POE2.showToast(isEnMode() ? 'Current planner build copied into studio draft.' : 'Текущий билд скопирован в черновик конструктора!');
+      });
 
       const detachBtn = container.querySelector('#cb-btn-detach-edit');
       if (detachBtn) {
         detachBtn.addEventListener('click', () => {
-          store.setCustomMeta({ editingCommunityId: null });
+          studioStore.setMeta({ editingCommunityId: null });
           window.POE2.showToast('При публикации будет создан новый билд');
         });
       }
@@ -1164,12 +1191,12 @@
       const publishBtn = container.querySelector('#cb-btn-publish');
       if (publishBtn) {
         publishBtn.addEventListener('click', async () => {
-          syncDraftFormToStore(container, store);
+          syncDraftFormToStore(container, studioStore);
           if (!service.getUser()) {
             openAuthModal('signup');
             return;
           }
-          const cur = store.getState();
+          const cur = studioStore.getState();
           const titleVal = (cur.title || '').trim();
           const subVal = (cur.subtitle || '').trim();
           const descVal = (cur.description || '').trim();
@@ -1183,7 +1210,7 @@
 
           publishBtn.disabled = true;
           try {
-            const payload = store.exportBuildPayload();
+            const payload = studioStore.exportBuildPayload();
             const saved = await service.publishBuild({
               id: cur.editingCommunityId || null,
               title: titleVal,
@@ -1195,9 +1222,9 @@
               isPublic,
               payload
             });
-            store.setCustomMeta({ editingCommunityId: saved.id });
+            studioStore.setMeta({ editingCommunityId: saved.id });
             await refreshBuilds(true);
-            window.POE2.CommunityView.render(container, store);
+            window.POE2.CommunityView.render(container, mainStore);
             window.POE2.showToast(isPublic ? `Билд «${saved.title}» опубликован!` : `Черновик «${saved.title}» сохранён`);
           } catch (err) {
             window.POE2.showToast(err && err.message ? err.message : 'Ошибка публикации');
@@ -1210,14 +1237,14 @@
       const copyShareBtn = container.querySelector('#cb-btn-copy-share');
       if (copyShareBtn) {
         copyShareBtn.addEventListener('click', async () => {
-          syncDraftFormToStore(container, store);
-          const hash = await window.POE2.ShareCodec.encodeShareHash(store.exportBuildPayload());
+          syncDraftFormToStore(container, studioStore);
+          const hash = await window.POE2.ShareCodec.encodeShareHash(studioStore.exportBuildPayload());
           const fullHash = '#build=' + hash;
           const url = window.location.origin + window.location.pathname + fullHash;
           viewState.lastShareUrl = url;
           window.history.replaceState(null, '', fullHash);
           const copied = await copyTextSafe(url);
-          window.POE2.CommunityView.render(container, store);
+          window.POE2.CommunityView.render(container, mainStore);
           window.POE2.showToast(copied ? 'Ссылка на билд скопирована! Можно отправлять друзьям' : 'Ссылка сформирована ниже');
         });
       }
@@ -1225,16 +1252,17 @@
       const saveLocalBtn = container.querySelector('#cb-btn-save-local');
       if (saveLocalBtn) {
         saveLocalBtn.addEventListener('click', () => {
-          syncDraftFormToStore(container, store);
-          store.saveCurrentBuild();
-          window.POE2.showToast(`Сохранено в браузере: «${store.getState().title}»`);
+          syncDraftFormToStore(container, studioStore);
+          const saved = mainStore.saveExternalBuild(studioStore.exportBuildPayload());
+          if (saved) window.POE2.showToast(`Сохранено в браузере: «${saved.title}»`);
         });
       }
 
       container.querySelectorAll('[data-jump-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          syncDraftFormToStore(container, store);
-          store.setActiveTab(btn.dataset.jumpTab);
+          syncDraftFormToStore(container, studioStore);
+          viewState.studioTab = btn.dataset.jumpTab === 'guide' ? 'gear' : btn.dataset.jumpTab;
+          window.POE2.CommunityView.render(container, mainStore);
         });
       });
 
@@ -1285,10 +1313,11 @@
           if (!rec) return;
 
           if (action === 'open-tree') {
-            store.loadCommunityBuild(rec, 'tree');
+            mainStore.loadCommunityBuild(rec, 'tree');
             window.POE2.showToast(`Открыт билд «${rec.title}»`);
           } else if (action === 'edit') {
-            store.loadCommunityBuild(rec, 'community');
+            studioStore.loadCommunityBuild(rec);
+            window.POE2.CommunityView.render(container, mainStore);
             window.POE2.showToast(`Загружен в студию: «${rec.title}»`);
           } else if (action === 'like') {
             if (!service.getUser()) {
@@ -1299,7 +1328,7 @@
               const res = await service.toggleLike(rec.id);
               rec.likedByMe = res.liked;
               rec.likesCount = res.likesCount;
-              window.POE2.CommunityView.render(container, store);
+              window.POE2.CommunityView.render(container, mainStore);
             } catch (err) {
               window.POE2.showToast(err && err.message ? err.message : 'Ошибка оценки');
             }
@@ -1313,16 +1342,16 @@
             }
             viewState.lastShareUrl = url;
             const copied = await copyTextSafe(url);
-            window.POE2.CommunityView.render(container, store);
+            window.POE2.CommunityView.render(container, mainStore);
             window.POE2.showToast(copied ? 'Ссылка на билд скопирована!' : 'Ссылка готова в поле предпросмотра');
           } else if (action === 'delete') {
             try {
               await service.deleteBuild(rec.id);
-              if (store.getState().editingCommunityId === rec.id) {
-                store.setCustomMeta({ editingCommunityId: null });
+              if (studioStore.getState().editingCommunityId === rec.id) {
+                studioStore.setMeta({ editingCommunityId: null });
               }
               await refreshBuilds(true);
-              window.POE2.CommunityView.render(container, store);
+              window.POE2.CommunityView.render(container, mainStore);
               window.POE2.showToast(`Билд «${rec.title}» удалён`);
             } catch (err) {
               window.POE2.showToast(err && err.message ? err.message : 'Ошибка удаления');
@@ -1336,16 +1365,17 @@
         btn.addEventListener('click', () => {
           const act = btn.dataset.savedAction;
           const id = btn.dataset.id;
+          const savedRec = (mainStore.getState().savedBuilds || []).find((sb) => sb.id === id);
           if (act === 'load') {
-            store.loadSavedBuild(id);
-            store.setActiveTab('tree');
+            mainStore.loadSavedBuild(id);
+            mainStore.setActiveTab('tree');
             window.POE2.showToast('Сохранённый билд загружен');
-          } else if (act === 'studio') {
-            store.loadSavedBuild(id);
-            store.setActiveTab('community');
-            window.POE2.showToast('Загружен в конструктор');
+          } else if (act === 'studio' && savedRec) {
+            studioStore.loadPayload(savedRec);
+            window.POE2.CommunityView.render(container, mainStore);
+            window.POE2.showToast('Загружен в изолированный конструктор');
           } else if (act === 'delete') {
-            store.deleteSavedBuild(id);
+            mainStore.deleteSavedBuild(id);
             window.POE2.showToast('Локальное сохранение удалено');
           }
         });

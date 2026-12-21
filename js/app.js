@@ -628,6 +628,15 @@
       renderActiveTabView();
     });
 
+    if (window.POE2.StudioStore) {
+      window.POE2.StudioStore.subscribe(() => {
+        if (store.getState().activeTab === 'community') {
+          const el = document.getElementById('view-community');
+          if (el && window.POE2.CommunityView) window.POE2.CommunityView.render(el, store);
+        }
+      });
+    }
+
     if (window.POE2.CommunityService) {
       window.POE2.CommunityService.subscribe(() => {
         if (window.POE2.CommunityView) window.POE2.CommunityView.markDirty();

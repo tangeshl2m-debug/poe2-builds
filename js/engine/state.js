@@ -59,6 +59,7 @@
       selectedClassFilter: 'all',
       selectedTagFilter: 'all',
       mode: 'curated', // 'curated' | 'custom'
+      blankEquipment: false,
       sourceBuildId: firstBuild.id,
       customBuildId: null,
       editingCommunityId: null,
@@ -187,6 +188,7 @@
       const asc = getAscendancyById(cls, b.ascendancyId);
 
       state.mode = 'curated';
+      state.blankEquipment = false;
       state.sourceBuildId = b.id;
       state.customBuildId = null;
       state.editingCommunityId = null;
@@ -567,6 +569,7 @@
         skills: deepClone(state.skills),
         rotation: deepClone(state.rotation),
         gear: deepClone(state.gear),
+        blankEquipment: Boolean(state.blankEquipment),
         customEquipment: deepClone(state.customEquipment || { budget: {}, mid: {}, endgame: {} }),
         pros: deepClone(state.pros),
         cons: deepClone(state.cons),
@@ -599,6 +602,7 @@
       state.skills = deepClone(saved.skills);
       state.rotation = deepClone(saved.rotation);
       state.gear = deepClone(saved.gear);
+      state.blankEquipment = Boolean(saved.blankEquipment);
       state.customEquipment = saved.customEquipment && typeof saved.customEquipment === 'object'
         ? deepClone(saved.customEquipment)
         : { budget: {}, mid: {}, endgame: {} };
@@ -618,9 +622,43 @@
       notify('savedBuilds');
     },
 
+    saveExternalBuild(payload) {
+      if (!payload || typeof payload !== 'object') return null;
+      const cls = getClassById(payload.classId);
+      const asc = getAscendancyById(cls, payload.ascendancyId);
+      const name = String(payload.title || (cls.nameRu + ' — Свой билд')).trim();
+      const id = 'studio_' + Date.now();
+      const snapshot = {
+        id,
+        title: name,
+        blankEquipment: Boolean(payload.blankEquipment),
+        classId: cls.id,
+        ascendancyId: asc.id,
+        sourceBuildId: payload.sourceBuildId || null,
+        stage: payload.stage || 'endgame',
+        allocatedNodes: deepClone(payload.allocatedNodes || [cls.startNodeId]),
+        allocatedAscNodes: deepClone(payload.allocatedAscNodes || [getRealAscStartId(cls, asc)]),
+        ascendancyOrder: [],
+        skills: payload.skills ? deepClone(payload.skills) : { active: [], spiritGems: [] },
+        rotation: payload.rotation ? deepClone(payload.rotation) : { clear: [], boss: [] },
+        gear: [],
+        customEquipment: payload.customEquipment ? deepClone(payload.customEquipment) : { budget: {}, mid: {}, endgame: {} },
+        pros: Array.isArray(payload.pros) ? deepClone(payload.pros) : [],
+        cons: Array.isArray(payload.cons) ? deepClone(payload.cons) : [],
+        levelingNotes: payload.levelingNotes || '',
+        stagesSnapshot: {},
+        updatedAt: Date.now()
+      };
+      state.savedBuilds.unshift(snapshot);
+      persistSavedBuilds(state.savedBuilds);
+      notify('savedBuilds');
+      return snapshot;
+    },
+
     exportBuildPayload() {
       return {
         format: 'exile-forge-poe2-v1',
+        blankEquipment: Boolean(state.blankEquipment),
         title: state.title,
         subtitle: state.subtitle || '',
         description: state.description || '',
@@ -657,6 +695,7 @@
         || window.POE2.BUILDS[0];
 
       state.mode = 'custom';
+      state.blankEquipment = Boolean(rawObj.blankEquipment);
       state.customBuildId = 'custom_' + Date.now();
       state.editingCommunityId = rawObj.editingCommunityId || null;
       state.sourceBuildId = baseBuild.id;
@@ -724,6 +763,7 @@
       const classFallback = window.POE2.BUILDS.find((b) => b.classId === cls.id) || window.POE2.BUILDS[0];
 
       state.mode = 'custom';
+      state.blankEquipment = true;
       state.customBuildId = 'custom_' + Date.now();
       state.editingCommunityId = null;
       state.sourceBuildId = classFallback.id;

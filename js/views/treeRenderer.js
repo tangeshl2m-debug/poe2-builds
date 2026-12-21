@@ -55,12 +55,22 @@
     return atlasCache.classBgs[bgFile];
   }
 
-  const cam = {
-    x: 0,
-    y: 0,
-    scale: 0.085,
-    initializedForBuild: null
+  const cams = {
+    main: { x: 0, y: 0, scale: 0.085, initializedForBuild: null },
+    studio: { x: 0, y: 0, scale: 0.085, initializedForBuild: null }
   };
+  let cam = cams.main;
+  let activeStore = null;
+
+  function getActiveStore() {
+    return activeStore || window.POE2.Store;
+  }
+
+  function syncActiveStore(targetStore) {
+    activeStore = targetStore || window.POE2.Store;
+    cam = activeStore === window.POE2.StudioStore ? cams.studio : cams.main;
+    return activeStore;
+  }
 
   let hoveredNodeId = null;
   let hoveredPathIds = new Set();
@@ -304,7 +314,7 @@
   }
 
   function openJewelPickerModal(socketId) {
-    const store = window.POE2.Store;
+    const store = getActiveStore();
     const state = store.getState();
     const currentJewelId = (state.jewels || {})[String(socketId)];
     const jewels = window.POE2.JEWELS || [];
@@ -362,7 +372,7 @@
     }
 
     const ctx = canvas.getContext('2d');
-    const store = window.POE2.Store;
+    const store = getActiveStore();
     const state = store.getState();
     const tree = window.POE2.PASSIVE_TREE;
     const cls = store.getCurrentClass();
@@ -789,10 +799,10 @@
   }
 
   window.POE2.TreeView = {
-    render(container) {
+    render(container, targetStore) {
       ensureCoreAtlases();
 
-      const store = window.POE2.Store;
+      const store = syncActiveStore(targetStore);
       const state = store.getState();
       const tree = window.POE2.PASSIVE_TREE;
       const cls = store.getCurrentClass();
@@ -920,7 +930,7 @@
     },
 
     fitToAllocated(container, doDraw = true) {
-      const state = window.POE2.Store.getState();
+      const state = getActiveStore().getState();
       const tree = window.POE2.PASSIVE_TREE;
       const pts = [
         ...(state.allocatedNodes || []),
@@ -964,7 +974,7 @@
     openJewelPicker: openJewelPickerModal,
 
     bindInteractions(container, canvas, pointers, activePointer, cls, asc, clsMeta, ascMeta) {
-      const store = window.POE2.Store;
+      const store = getActiveStore();
       const tree = window.POE2.PASSIVE_TREE;
       const stageMap = getNodeStageMap(store.getState());
 
