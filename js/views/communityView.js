@@ -15,6 +15,9 @@
   ];
 
   const viewState = {
+    studioTab: 'basic', // 'basic' | 'skills' | 'gear' | 'guide'
+    studioGearTier: 'endgame', // 'budget' | 'mid' | 'endgame'
+    studioIsPublic: true,
     feedScope: 'all', // 'all' | 'mine' | 'saved'
     classFilter: 'all',
     searchQuery: '',
@@ -344,12 +347,293 @@
     `;
   }
 
+  function formatRotationLines(list) {
+    if (!Array.isArray(list)) return '';
+    return list.map((r) => {
+      if (typeof r === 'string') return r;
+      return `${r.skill || 'Шаг'}: ${r.detail || ''}`.trim();
+    }).join('\n');
+  }
+
+  function parseRotationLines(text) {
+    return String(text || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((line, i) => {
+        const idx = line.indexOf(':');
+        if (idx > 0) {
+          return {
+            step: i + 1,
+            skill: line.slice(0, idx).trim(),
+            detail: line.slice(idx + 1).trim()
+          };
+        }
+        return { step: i + 1, skill: line, detail: '' };
+      });
+  }
+
+  function renderStudioBasicTab(state, cls, classes, activeTags) {
+    return `
+      <div class="form-row">
+        <div class="form-field form-field--grow">
+          <label for="cb-title">Название билда</label>
+          <input id="cb-title" type="text" class="input-field" maxlength="120" value="${escapeHtml(state.title)}" placeholder="Например: Грозовой Охотник через Молнию" />
+        </div>
+        <div class="form-field form-field--grow">
+          <label for="cb-subtitle">Короткий подзаголовок / ключевой скил</label>
+          <input id="cb-subtitle" type="text" class="input-field" maxlength="180" value="${escapeHtml(state.subtitle || '')}" placeholder="Например: Lightning Arrow · Быстрая зачистка карт" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label for="cb-class">Класс</label>
+          <select id="cb-class" class="input-field">
+            ${classes.map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === state.classId ? 'selected' : ''}>${escapeHtml(c.nameRu)} (${escapeHtml(c.nameEn)})</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="cb-asc">Восхождение</label>
+          <select id="cb-asc" class="input-field">
+            ${(cls.ascendancies || []).map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === state.ascendancyId ? 'selected' : ''}>${escapeHtml(a.nameRu)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label>Теги сборки (до 6)</label>
+        <div class="tag-toggle-list" id="cb-tags-list">
+          ${AVAILABLE_TAGS.map((tag) => {
+            const active = activeTags.includes(tag);
+            return `<button type="button" class="tag-toggle-chip ${active ? 'is-selected' : ''}" data-studio-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="cb-description">Краткое описание билда</label>
+        <textarea id="cb-description" class="input-field" rows="3" maxlength="4000" placeholder="Главная идея сборки, стиль игры и ключевые особенности...">${escapeHtml(state.description || '')}</textarea>
+      </div>
+    `;
+  }
+
+  function renderStudioSkillsTab(state, stats, gemLookup) {
+    const activeSkills = (state.skills && Array.isArray(state.skills.active)) ? state.skills.active : [];
+    const spiritGems = (state.skills && Array.isArray(state.skills.spiritGems)) ? state.skills.spiritGems : [];
+    const renderIcon = window.POE2.renderGemIcon || (() => '');
+
+    const activeCards = activeSkills.map((slot, idx) => {
+      const mainGem = gemLookup[slot.gemId];
+      const supports = Array.isArray(slot.supports) ? slot.supports : [];
+      const supButtons = [];
+      for (let i = 0; i < 5; i++) {
+        const supId = supports[i];
+        const supGem = supId ? gemLookup[supId] : null;
+        if (supGem) {
+          supButtons.push(`
+            <button type="button" class="studio-sup-chip" data-studio-pick-support="active" data-skill-idx="${idx}" data-sup-idx="${i}" title="${escapeHtml(supGem.nameEn)}">
+              ${renderIcon(supGem, 20)}
+              <span>${escapeHtml(supGem.nameRu)}</span>
+            </button>
+          `);
+        } else if (i === supports.length) {
+          supButtons.push(`
+            <button type="button" class="studio-sup-chip is-empty" data-studio-pick-support="active" data-skill-idx="${idx}" data-sup-idx="${i}">
+              + Поддержка
+            </button>
+          `);
+        }
+      }
+      return `
+        <div class="studio-skill-card">
+          <div class="studio-skill-card__head">
+            <button type="button" class="studio-skill-main" data-studio-pick-active="${idx}">
+              ${mainGem ? renderIcon(mainGem, 28) : ''}
+              <span>
+                <strong>${escapeHtml(mainGem ? mainGem.nameRu : 'Выберите скил')}</strong>
+                <small>${escapeHtml(mainGem ? mainGem.nameEn : '')}</small>
+              </span>
+            </button>
+            <div class="studio-skill-controls">
+              <input type="text" class="input-field input-field--sm studio-role-input" data-studio-role="${idx}" value="${escapeHtml(slot.role || 'Умение')}" placeholder="Роль" />
+              <select class="input-field input-field--sm" data-studio-ws="${idx}">
+                <option value="I" ${(slot.weaponSet || 'I') === 'I' ? 'selected' : ''}>I</option>
+                <option value="II" ${slot.weaponSet === 'II' ? 'selected' : ''}>II</option>
+              </select>
+              <button type="button" class="btn btn--danger-ghost btn--sm" data-studio-remove-active="${idx}">✕</button>
+            </div>
+          </div>
+          <div class="studio-sup-row">${supButtons.join('')}</div>
+        </div>
+      `;
+    }).join('');
+
+    const spiritCards = spiritGems.map((slot, idx) => {
+      const sGem = gemLookup[slot.gemId];
+      const supports = Array.isArray(slot.supports) ? slot.supports : [];
+      const supButtons = [];
+      for (let i = 0; i < 3; i++) {
+        const supId = supports[i];
+        const supGem = supId ? gemLookup[supId] : null;
+        if (supGem) {
+          supButtons.push(`
+            <button type="button" class="studio-sup-chip" data-studio-pick-support="spirit" data-skill-idx="${idx}" data-sup-idx="${i}">
+              ${renderIcon(supGem, 20)}
+              <span>${escapeHtml(supGem.nameRu)}</span>
+            </button>
+          `);
+        } else if (i === supports.length) {
+          supButtons.push(`
+            <button type="button" class="studio-sup-chip is-empty" data-studio-pick-support="spirit" data-skill-idx="${idx}" data-sup-idx="${i}">
+              + Поддержка
+            </button>
+          `);
+        }
+      }
+      return `
+        <div class="studio-skill-card studio-skill-card--spirit">
+          <div class="studio-skill-card__head">
+            <div class="studio-skill-main">
+              ${sGem ? renderIcon(sGem, 26) : ''}
+              <span>
+                <strong>${escapeHtml(sGem ? sGem.nameRu : slot.gemId)}</strong>
+                <small>${sGem && sGem.spiritCost ? `${sGem.spiritCost} Духа` : 'Аура / триггер'}</small>
+              </span>
+            </div>
+            <button type="button" class="btn btn--danger-ghost btn--sm" data-studio-remove-spirit="${idx}">✕</button>
+          </div>
+          <div class="studio-sup-row">${supButtons.join('')}</div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="studio-skills-editor">
+        <div class="studio-skills-toolbar">
+          <span class="tag-chip">Дух: <strong>${stats.spiritUsed} / ${stats.spiritMax}</strong></span>
+          <div class="studio-skills-toolbar__btns">
+            <button type="button" class="btn btn--primary btn--sm" id="studio-btn-add-active">+ Добавить скил</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="studio-btn-add-spirit">+ Камень Духа</button>
+          </div>
+        </div>
+        <div class="studio-skills-list">
+          ${activeCards || '<div class="empty-state">Активных скилов пока нет. Нажмите «+ Добавить скил», чтобы собрать первую связку.</div>'}
+        </div>
+        ${spiritCards ? `<div class="studio-subhead">Ауры и камни Духа</div><div class="studio-skills-list">${spiritCards}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function renderStudioGearTab(state) {
+    const catalog = window.POE2.GearCatalog;
+    const dbMeta = (window.POE2.ITEMS_DB && window.POE2.ITEMS_DB.meta) || null;
+    const tKey = viewState.studioGearTier || state.gearTier || 'endgame';
+    const resolved = catalog.resolveBuildEquipment(state, 1, tKey, false);
+    const slotOrder = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'];
+    if (resolved.slots.ring3) slotOrder.push('ring3');
+    slotOrder.push('lifeFlask', 'manaFlask', 'charm1', 'charm2', 'charm3');
+
+    const slotCards = slotOrder.map((sk) => {
+      const sd = resolved.slots[sk];
+      if (!sd) return '';
+      const item = sd.item;
+      const isUnique = item && item.rarity === 'unique';
+      const title = sd.isLocked
+        ? `Закрыто (${sd.lockBadgeRu || 'этап'})`
+        : sd.isTwoHandGhost
+          ? 'Занято (2H оружие)'
+          : sd.isEmpty || !item
+            ? 'Пусто — выбрать'
+            : (item.nameRu || item.nameEn);
+      const sub = sd.isLocked
+        ? 'Откроется позже'
+        : sd.isTwoHandGhost
+          ? (item ? (item.nameRu || item.nameEn) : 'Двуручное')
+          : item
+            ? (item.itemClassRu || item.itemClassEn || '')
+            : 'Любой предмет из базы';
+      return `
+        <button type="button" class="studio-gear-slot ${isUnique ? 'is-unique' : ''} ${sd.isCustom ? 'is-custom' : ''}" data-studio-pick-gear="${escapeHtml(sk)}" ${sd.isLocked || sd.isTwoHandGhost ? 'disabled' : ''}>
+          <span class="studio-gear-slot__thumb">
+            ${sd.isLocked ? '🔒' : item ? `<img src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(title)}" loading="lazy" />` : '＋'}
+          </span>
+          <span class="studio-gear-slot__text">
+            <span class="studio-gear-slot__label">${escapeHtml(sd.slotLabelRu)}${sd.isCustom ? ' · Свой' : ''}</span>
+            <strong class="studio-gear-slot__name">${escapeHtml(title)}</strong>
+            <span class="studio-gear-slot__sub">${escapeHtml(sub)}</span>
+          </span>
+        </button>
+      `;
+    }).join('');
+
+    return `
+      <div class="studio-gear-editor">
+        <div class="studio-gear-toolbar">
+          <div class="feed-scope-tabs">
+            <button type="button" class="filter-pill ${tKey === 'budget' ? 'is-active' : ''}" data-studio-gear-tier="budget">Бюджет</button>
+            <button type="button" class="filter-pill ${tKey === 'mid' ? 'is-active' : ''}" data-studio-gear-tier="mid">Средний</button>
+            <button type="button" class="filter-pill ${tKey === 'endgame' ? 'is-active' : ''}" data-studio-gear-tier="endgame">Топ Эндгейм</button>
+          </div>
+          ${dbMeta ? `<span class="tag-chip" title="Автоматическое обновление базы PoE 2 через GitHub Actions">База PoE 2: <strong>${dbMeta.totalCount}</strong> предм. (${dbMeta.uniquesCount} уников · ${escapeHtml(dbMeta.updatedAt)})</span>` : ''}
+        </div>
+        <div class="studio-gear-grid">${slotCards}</div>
+      </div>
+    `;
+  }
+
+  function renderStudioGuideTab(state) {
+    const rotClearText = formatRotationLines(state.rotation && state.rotation.clear);
+    const rotBossText = formatRotationLines(state.rotation && state.rotation.boss);
+    const prosText = Array.isArray(state.pros) ? state.pros.join('\n') : '';
+    const consText = Array.isArray(state.cons) ? state.cons.join('\n') : '';
+
+    return `
+      <div class="studio-guide-editor">
+        <div class="form-row">
+          <div class="form-field">
+            <label for="cb-rot-clear">Ротация: зачистка карт (по шагу на строку: <code>Скил: описание</code>)</label>
+            <textarea id="cb-rot-clear" class="input-field" rows="4" placeholder="Lightning Arrow: выпускаем по пачке мобов&#10;Herald of Ice: взрывает замороженных врагов">${escapeHtml(rotClearText)}</textarea>
+          </div>
+          <div class="form-field">
+            <label for="cb-rot-boss">Ротация: бой с боссом (по шагу на строку: <code>Скил: описание</code>)</label>
+            <textarea id="cb-rot-boss" class="input-field" rows="4" placeholder="Lightning Rod: ставим 3 стержня под босса&#10;Stormcaller Arrow: активируем детонацию">${escapeHtml(rotBossText)}</textarea>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="cb-pros">Сильные стороны (по пункту на строку)</label>
+            <textarea id="cb-pros" class="input-field" rows="3" placeholder="Быстрая зачистка карт&#10;Дешёвый старт в актах">${escapeHtml(prosText)}</textarea>
+          </div>
+          <div class="form-field">
+            <label for="cb-cons">Слабые стороны и нюансы (по пункту на строку)</label>
+            <textarea id="cb-cons" class="input-field" rows="3" placeholder="Нужен хороший резист к хаосу">${escapeHtml(consText)}</textarea>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="cb-leveling">Гайд по прокачке и советы по эндгейму</label>
+          <textarea id="cb-leveling" class="input-field" rows="4" placeholder="Как прокачиваться с 1 по 65+ уровень, какие вещи менять в первую очередь, на что обратить внимание на картах...">${escapeHtml(state.levelingNotes || '')}</textarea>
+        </div>
+        <div>
+          <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-apply-guide">Применить гайд к билду</button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderStudio(state, stats, cls, asc, user) {
     const classes = window.POE2.CLASSES || [];
     const activeTags = Array.isArray(state.tags) ? state.tags : [];
     const activeSkills = (state.skills && Array.isArray(state.skills.active)) ? state.skills.active : [];
+    const spiritGems = (state.skills && Array.isArray(state.skills.spiritGems)) ? state.skills.spiritGems : [];
     const gemLookup = window.POE2.GemLookup || {};
     const isEditingExisting = Boolean(state.editingCommunityId);
+    const tab = viewState.studioTab || 'basic';
+
+    const customGearCount = ['budget', 'mid', 'endgame'].reduce((acc, tk) => {
+      const m = state.customEquipment && state.customEquipment[tk];
+      return acc + (m ? Object.keys(m).length : 0);
+    }, 0);
 
     const skillPills = activeSkills.slice(0, 4).map((slot) => {
       const g = gemLookup[slot.gemId];
@@ -357,12 +641,18 @@
       return `<span class="studio-skill-chip">${escapeHtml(g.nameRu)}</span>`;
     }).join('');
 
+    let tabBody = '';
+    if (tab === 'skills') tabBody = renderStudioSkillsTab(state, stats, gemLookup);
+    else if (tab === 'gear') tabBody = renderStudioGearTab(state);
+    else if (tab === 'guide') tabBody = renderStudioGuideTab(state);
+    else tabBody = renderStudioBasicTab(state, cls, classes, activeTags);
+
     return `
       <section class="builder-studio" aria-label="Студия создания своего билда">
         <div class="builder-studio__header">
           <div>
             <h2>Конструктор своего билда</h2>
-            <p>Соберите сборку с нуля или на базе текущего билда, опишите механику и поделитесь ссылкой или публикацией в ленте.</p>
+            <p>Добавляйте скилы и связки, выбирайте любые предметы PoE 2, пишите свой гайд и делитесь ссылкой или публикацией в ленте.</p>
           </div>
           <div class="builder-studio__quick">
             <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-new-blank">✦ Новый билд с нуля</button>
@@ -376,51 +666,19 @@
           </div>
         ` : ''}
 
+        <div class="studio-subtabs" role="tablist">
+          <button type="button" class="filter-pill ${tab === 'basic' ? 'is-active' : ''}" data-studio-tab="basic">Основное</button>
+          <button type="button" class="filter-pill ${tab === 'skills' ? 'is-active' : ''}" data-studio-tab="skills">Скилы и связки (${activeSkills.length}${spiritGems.length ? `+${spiritGems.length}` : ''})</button>
+          <button type="button" class="filter-pill ${tab === 'gear' ? 'is-active' : ''}" data-studio-tab="gear">Снаряжение (все предметы PoE 2)${customGearCount ? ` · ${customGearCount}` : ''}</button>
+          <button type="button" class="filter-pill ${tab === 'guide' ? 'is-active' : ''}" data-studio-tab="guide">Гайд и ротация</button>
+        </div>
+
         <div class="builder-studio__grid">
           <div class="builder-studio__form">
-            <div class="form-row">
-              <div class="form-field form-field--grow">
-                <label for="cb-title">Название билда</label>
-                <input id="cb-title" type="text" class="input-field" maxlength="120" value="${escapeHtml(state.title)}" placeholder="Например: Грозовой Охотник через Молнию" />
-              </div>
-              <div class="form-field form-field--grow">
-                <label for="cb-subtitle">Короткий подзаголовок / ключевой скил</label>
-                <input id="cb-subtitle" type="text" class="input-field" maxlength="180" value="${escapeHtml(state.subtitle || '')}" placeholder="Например: Lightning Arrow · Быстрая зачистка карт" />
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-field">
-                <label for="cb-class">Класс</label>
-                <select id="cb-class" class="input-field">
-                  ${classes.map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === state.classId ? 'selected' : ''}>${escapeHtml(c.nameRu)} (${escapeHtml(c.nameEn)})</option>`).join('')}
-                </select>
-              </div>
-              <div class="form-field">
-                <label for="cb-asc">Восхождение</label>
-                <select id="cb-asc" class="input-field">
-                  ${(cls.ascendancies || []).map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === state.ascendancyId ? 'selected' : ''}>${escapeHtml(a.nameRu)}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-
-            <div class="form-field">
-              <label>Теги сборки (до 6)</label>
-              <div class="tag-toggle-list" id="cb-tags-list">
-                ${AVAILABLE_TAGS.map((tag) => {
-                  const active = activeTags.includes(tag);
-                  return `<button type="button" class="tag-toggle-chip ${active ? 'is-selected' : ''}" data-studio-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
-                }).join('')}
-              </div>
-            </div>
-
-            <div class="form-field">
-              <label for="cb-description">Описание билда, ротация и советы другим игрокам</label>
-              <textarea id="cb-description" class="input-field" rows="4" maxlength="4000" placeholder="Опишите сильные стороны, ключевые уникальные предметы, приоритеты статов и советы по боссам...">${escapeHtml(state.description || '')}</textarea>
-            </div>
+            ${tabBody}
 
             <label class="checkbox-row">
-              <input id="cb-public" type="checkbox" checked />
+              <input id="cb-public" type="checkbox" ${viewState.studioIsPublic ? 'checked' : ''} />
               <span>Опубликовать открыто в ленте сообщества (иначе — личный черновик)</span>
             </label>
 
@@ -636,32 +894,67 @@
   }
 
   function syncDraftFormToStore(container, store) {
+    const cur = store.getState();
+
+    // Sync Basic tab fields if mounted
     const titleEl = container.querySelector('#cb-title');
     const subEl = container.querySelector('#cb-subtitle');
     const descEl = container.querySelector('#cb-description');
-    if (!titleEl || !subEl || !descEl) return;
-
-    const selectedTags = [];
-    container.querySelectorAll('[data-studio-tag].is-selected').forEach((btn) => {
-      selectedTags.push(btn.dataset.studioTag);
-    });
-
-    const cur = store.getState();
-    const nextTitle = titleEl.value.trim() || cur.title;
-    const nextSub = subEl.value.trim();
-    const nextDesc = descEl.value;
-    if (
-      nextTitle !== cur.title
-      || nextSub !== (cur.subtitle || '')
-      || nextDesc !== (cur.description || '')
-      || JSON.stringify(selectedTags) !== JSON.stringify(cur.tags || [])
-    ) {
-      store.setCustomMeta({
-        title: nextTitle,
-        subtitle: nextSub,
-        description: nextDesc,
-        tags: selectedTags
+    if (titleEl && subEl && descEl) {
+      const selectedTags = [];
+      container.querySelectorAll('[data-studio-tag].is-selected').forEach((btn) => {
+        selectedTags.push(btn.dataset.studioTag);
       });
+      const nextTitle = titleEl.value.trim() || cur.title;
+      const nextSub = subEl.value.trim();
+      const nextDesc = descEl.value;
+      if (
+        nextTitle !== cur.title
+        || nextSub !== (cur.subtitle || '')
+        || nextDesc !== (cur.description || '')
+        || JSON.stringify(selectedTags) !== JSON.stringify(cur.tags || [])
+      ) {
+        store.setCustomMeta({
+          title: nextTitle,
+          subtitle: nextSub,
+          description: nextDesc,
+          tags: selectedTags
+        });
+      }
+    }
+
+    // Sync Public checkbox if mounted
+    const pubEl = container.querySelector('#cb-public');
+    if (pubEl) viewState.studioIsPublic = Boolean(pubEl.checked);
+
+    // Sync Guide tab fields if mounted
+    const rotClearEl = container.querySelector('#cb-rot-clear');
+    const rotBossEl = container.querySelector('#cb-rot-boss');
+    const prosEl = container.querySelector('#cb-pros');
+    const consEl = container.querySelector('#cb-cons');
+    const levEl = container.querySelector('#cb-leveling');
+    if (rotClearEl && rotBossEl && prosEl && consEl && levEl) {
+      const nextClear = parseRotationLines(rotClearEl.value);
+      const nextBoss = parseRotationLines(rotBossEl.value);
+      const nextPros = prosEl.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      const nextCons = consEl.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      const nextLev = levEl.value;
+      const curClear = (cur.rotation && cur.rotation.clear) || [];
+      const curBoss = (cur.rotation && cur.rotation.boss) || [];
+      if (
+        JSON.stringify(nextClear) !== JSON.stringify(curClear)
+        || JSON.stringify(nextBoss) !== JSON.stringify(curBoss)
+        || JSON.stringify(nextPros) !== JSON.stringify(cur.pros || [])
+        || JSON.stringify(nextCons) !== JSON.stringify(cur.cons || [])
+        || nextLev !== (cur.levelingNotes || '')
+      ) {
+        store.setGuideContent({
+          rotation: { clear: nextClear, boss: nextBoss },
+          pros: nextPros,
+          cons: nextCons,
+          levelingNotes: nextLev
+        });
+      }
     }
   }
 
@@ -726,6 +1019,83 @@
         });
       }
 
+      // Studio sub-tab switcher
+      container.querySelectorAll('[data-studio-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          syncDraftFormToStore(container, store);
+          viewState.studioTab = btn.dataset.studioTab;
+          window.POE2.CommunityView.render(container, store);
+        });
+      });
+
+      const pubCheckbox = container.querySelector('#cb-public');
+      if (pubCheckbox) {
+        pubCheckbox.addEventListener('change', () => {
+          viewState.studioIsPublic = Boolean(pubCheckbox.checked);
+        });
+      }
+
+      // Studio Skills & Links controls
+      container.querySelector('#studio-btn-add-active')?.addEventListener('click', () => {
+        window.POE2.SkillsView.openGemPicker('active', -1, null);
+      });
+      container.querySelector('#studio-btn-add-spirit')?.addEventListener('click', () => {
+        window.POE2.SkillsView.openGemPicker('spirit', -1, null);
+      });
+      container.querySelectorAll('[data-studio-pick-active]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.POE2.SkillsView.openGemPicker('active', Number(btn.getAttribute('data-studio-pick-active')), null);
+        });
+      });
+      container.querySelectorAll('[data-studio-pick-support]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.POE2.SkillsView.openGemPicker('support', Number(btn.getAttribute('data-skill-idx')), {
+            cat: btn.getAttribute('data-studio-pick-support'),
+            supIdx: Number(btn.getAttribute('data-sup-idx'))
+          });
+        });
+      });
+      container.querySelectorAll('[data-studio-role]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          store.updateActiveSkillMeta(Number(inp.getAttribute('data-studio-role')), { role: inp.value.trim() || 'Умение' });
+        });
+      });
+      container.querySelectorAll('[data-studio-ws]').forEach((sel) => {
+        sel.addEventListener('change', () => {
+          store.updateActiveSkillMeta(Number(sel.getAttribute('data-studio-ws')), { weaponSet: sel.value });
+        });
+      });
+      container.querySelectorAll('[data-studio-remove-active]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          store.removeActiveSkill(Number(btn.getAttribute('data-studio-remove-active')));
+        });
+      });
+      container.querySelectorAll('[data-studio-remove-spirit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          store.removeSpiritGem(Number(btn.getAttribute('data-studio-remove-spirit')));
+        });
+      });
+
+      // Studio Gear controls (full PoE 2 item DB)
+      container.querySelectorAll('[data-studio-gear-tier]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          viewState.studioGearTier = btn.getAttribute('data-studio-gear-tier');
+          window.POE2.CommunityView.render(container, store);
+        });
+      });
+      container.querySelectorAll('[data-studio-pick-gear]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sk = btn.getAttribute('data-studio-pick-gear');
+          window.POE2.GearGuideView.openItemPicker(sk, viewState.studioGearTier || 'endgame');
+        });
+      });
+
+      // Studio Guide apply button
+      container.querySelector('#cb-btn-apply-guide')?.addEventListener('click', () => {
+        syncDraftFormToStore(container, store);
+        window.POE2.showToast('Гайд и ротация сохранены в билде!');
+      });
+
       // Studio events
       const classSelect = container.querySelector('#cb-class');
       if (classSelect) {
@@ -733,7 +1103,7 @@
           const titleVal = (container.querySelector('#cb-title') || {}).value || '';
           const subVal = (container.querySelector('#cb-subtitle') || {}).value || '';
           const descVal = (container.querySelector('#cb-description') || {}).value || '';
-          store.switchClass(classSelect.value, 'community');
+          store.switchClass(classSelect.value);
           store.setCustomMeta({
             title: titleVal || store.getState().title,
             subtitle: subVal,
@@ -746,7 +1116,7 @@
       if (ascSelect) {
         ascSelect.addEventListener('change', () => {
           syncDraftFormToStore(container, store);
-          store.setAscendancy(ascSelect.value);
+          store.switchAscendancy(ascSelect.value);
         });
       }
 
@@ -788,12 +1158,11 @@
             return;
           }
           const cur = store.getState();
-          const titleVal = (container.querySelector('#cb-title') || {}).value.trim();
-          const subVal = (container.querySelector('#cb-subtitle') || {}).value.trim();
-          const descVal = (container.querySelector('#cb-description') || {}).value.trim();
-          const isPublic = Boolean((container.querySelector('#cb-public') || {}).checked);
-          const selectedTags = [];
-          container.querySelectorAll('[data-studio-tag].is-selected').forEach((b) => selectedTags.push(b.dataset.studioTag));
+          const titleVal = (cur.title || '').trim();
+          const subVal = (cur.subtitle || '').trim();
+          const descVal = (cur.description || '').trim();
+          const isPublic = Boolean(viewState.studioIsPublic);
+          const selectedTags = Array.isArray(cur.tags) ? cur.tags.slice() : [];
 
           if (titleVal.length < 2) {
             window.POE2.showToast('Введите название билда (минимум 2 символа)');
@@ -845,8 +1214,8 @@
       if (saveLocalBtn) {
         saveLocalBtn.addEventListener('click', () => {
           syncDraftFormToStore(container, store);
-          const saved = store.saveCurrentBuild();
-          window.POE2.showToast(`Сохранено в браузере: «${saved.title}»`);
+          store.saveCurrentBuild();
+          window.POE2.showToast(`Сохранено в браузере: «${store.getState().title}»`);
         });
       }
 

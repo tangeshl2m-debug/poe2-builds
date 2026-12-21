@@ -14,6 +14,7 @@ const DATA_FILES = [
   'js/data/treeI18n.js',
   'js/data/jewels.js',
   'js/data/passiveTree.js',
+  'js/data/poe2ItemsDb.js',
   'js/data/gearCatalog.js',
   'js/data/builds.js',
   'js/config/supabaseConfig.js',
@@ -304,9 +305,63 @@ if (!CommunityService || typeof CommunityService.getMode !== 'function') {
     errors.push('CommunityService.signUp local fallback failed');
   }
   Store.startBlankCustomBuild('ranger', 'deadeye', 'Test Blank Ranger', 'community');
-  if (Store.getState().allocatedNodes.length !== 1 || Store.getState().skills.active.length !== 0) {
-    errors.push('Store.startBlankCustomBuild did not reset nodes/skills cleanly');
+  const blankSt = Store.getState();
+  if (
+    blankSt.allocatedNodes.length !== 1 ||
+    blankSt.skills.active.length !== 0 ||
+    !Array.isArray(blankSt.skills.spiritGems) ||
+    !Array.isArray(blankSt.rotation?.clear) ||
+    !Array.isArray(blankSt.rotation?.boss)
+  ) {
+    errors.push('Store.startBlankCustomBuild did not reset nodes/skills/rotation cleanly');
   }
+
+  // Verify full PoE 2 Items DB
+  const itemsDb = sandbox.window.POE2.ITEMS_DB;
+  if (!itemsDb || !Array.isArray(itemsDb.items) || itemsDb.items.length < 500) {
+    errors.push(`Expected ITEMS_DB with >=500 items, got ${itemsDb?.items?.length || 0}`);
+  } else {
+    let missingDbIcons = 0;
+    for (const it of itemsDb.items) {
+      const fp = path.join(rootDir, String(it.iconImg || '').replace(/\//g, path.sep));
+      if (!it.iconImg || !fs.existsSync(fp)) missingDbIcons++;
+    }
+    if (missingDbIcons > 0) errors.push(`ITEMS_DB has ${missingDbIcons} items with missing local iconImg`);
+
+    const anyUnique = itemsDb.items.find((x) => x.rarity === 'unique' && x.slotType === 'helmet');
+    if (!anyUnique) {
+      errors.push('ITEMS_DB missing unique helmet sample');
+    } else {
+      Store.setSlotItem('helmet', anyUnique.id, 'endgame');
+      const eq = GearCatalog.resolveBuildEquipment(Store.getState(), 1, 'endgame', false);
+      if (eq.slots.helmet?.item?.id !== anyUnique.id) {
+        errors.push('Store.setSlotItem did not apply ITEMS_DB unique to resolved helmet slot');
+      }
+    }
+  }
+
+  // Verify custom guide persistence through export/import payload
+  Store.setGuideContent({
+    pros: ['Плюс 1'],
+    cons: ['Минус 1'],
+    levelingNotes: 'Гайд по прокачке тест',
+    rotation: {
+      clear: [{ step: 1, skill: 'Lightning Arrow', detail: 'Clear packs' }],
+      boss: [{ step: 1, skill: 'Lightning Rod', detail: 'Drop rods' }],
+    },
+  });
+  const exported = Store.exportBuildPayload();
+  Store.startBlankCustomBuild('warrior', 'titan', 'Reset', 'community');
+  Store.importBuildPayload(exported);
+  if (
+    Store.getState().levelingNotes !== 'Гайд по прокачке тест' ||
+    Store.getState().pros[0] !== 'Плюс 1' ||
+    Store.getState().rotation.clear[0]?.skill !== 'Lightning Arrow'
+  ) {
+    errors.push('Custom guide/rotation did not survive exportBuildPayload -> importBuildPayload');
+  }
+
+  Store.startBlankCustomBuild('ranger', 'deadeye', 'Test Blank Ranger', 'community');
   const pub = await CommunityService.publishBuild({
     title: 'Smoke Test Build',
     subtitle: 'Deadeye Check',
@@ -330,7 +385,7 @@ if (!CommunityService || typeof CommunityService.getMode !== 'function') {
 }
 
 console.log(
-  `Classes: ${CLASSES.length} Builds: ${BUILDS.length} AuthorBuilds: ${authorBuilds} Gems: ${totalGems} Icons: ${validIcons} GearItems: ${gearEntries.length} GearIcons: ${validGearIcons} TierChecks: ${tierChecks} Errors: ${errors.length}`
+  `Classes: ${CLASSES.length} Builds: ${BUILDS.length} AuthorBuilds: ${authorBuilds} Gems: ${totalGems} Icons: ${validIcons} GearItems: ${gearEntries.length} GearIcons: ${validGearIcons} ItemsDB: ${sandbox.window.POE2.ITEMS_DB?.items?.length || 0} TierChecks: ${tierChecks} Errors: ${errors.length}`
 );
 if (errors.length > 0) {
   for (const err of errors) console.error('ERROR:', err);

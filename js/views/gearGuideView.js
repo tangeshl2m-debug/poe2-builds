@@ -277,6 +277,19 @@
           ` : ''}
 
           ${renderTooltipProgression(slotData, lang)}
+
+          ${!slotData.isLocked && !slotData.isTwoHandGhost ? `
+            <div class="poe2-tooltip__actions">
+              <button type="button" class="btn btn--secondary btn--sm" data-open-item-picker="${escapeHtml(slotData.slotKey)}" data-picker-tier="${escapeHtml(tierMeta.key || 'endgame')}">
+                ⇄ Выбрать предмет из всей базы PoE 2
+              </button>
+              ${slotData.isCustom ? `
+                <button type="button" class="btn btn--ghost btn--sm" data-reset-slot-item="${escapeHtml(slotData.slotKey)}" data-picker-tier="${escapeHtml(tierMeta.key || 'endgame')}">
+                  По умолчанию
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
         </div>
       </div>
     `;
@@ -648,6 +661,21 @@
             }
           });
         });
+        container.querySelectorAll('[data-open-item-picker]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sKey = btn.getAttribute('data-open-item-picker');
+            const tKey = btn.getAttribute('data-picker-tier') || state.gearTier || 'endgame';
+            window.POE2.GearGuideView.openItemPicker(sKey, tKey);
+          });
+        });
+        container.querySelectorAll('[data-reset-slot-item]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sKey = btn.getAttribute('data-reset-slot-item');
+            const tKey = btn.getAttribute('data-picker-tier') || state.gearTier || 'endgame';
+            store.setSlotItem(sKey, null, tKey);
+            window.POE2.showToast('Слот возвращён к предмету по умолчанию');
+          });
+        });
       }
 
       function selectAndShowSlot(slotKey, pinSelection) {
@@ -723,6 +751,133 @@
         inp.addEventListener('change', (e) => {
           store.updateGearStat(inp.getAttribute('data-gear-input'), e.target.value);
         });
+      });
+    },
+
+    openItemPicker(slotKey, tierKey) {
+      const store = window.POE2.Store;
+      const catalog = window.POE2.GearCatalog;
+      const dbMeta = (window.POE2.ITEMS_DB && window.POE2.ITEMS_DB.meta) || null;
+      const tKey = ['budget', 'mid', 'endgame'].includes(tierKey) ? tierKey : (store.getState().gearTier || 'endgame');
+      const tierLabel = (catalog.TIER_META[tKey] && catalog.TIER_META[tKey].titleRu) || tKey;
+      const slotLabel = (catalog.SLOT_META[slotKey] && catalog.SLOT_META[slotKey].labelRu) || slotKey;
+
+      const allItems = catalog.getAllItemsForSlot(slotKey);
+      const classOptions = Array.from(new Set(allItems.map((it) => it.itemClassRu || it.itemClassEn).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ru'));
+
+      const bodyHtml = `
+        <div class="item-picker-modal">
+          <div class="item-picker-meta">
+            <span>Слот: <strong>${escapeHtml(slotLabel)}</strong> · Этап: <strong>${escapeHtml(tierLabel)}</strong></span>
+            ${dbMeta ? `<span class="tag-chip">База PoE 2: ${dbMeta.totalCount} предм. (${escapeHtml(dbMeta.updatedAt)})</span>` : ''}
+          </div>
+          <div class="item-picker-controls">
+            <input id="item-picker-search" type="search" class="input-field" placeholder="Поиск по названию (RU / EN) или моду…" />
+            <select id="item-picker-rarity" class="input-field input-field--sm">
+              <option value="all">Все (${allItems.length})</option>
+              <option value="unique">Уникальные (${allItems.filter((x) => x.rarity === 'unique').length})</option>
+              <option value="base">Базы (${allItems.filter((x) => x.rarity !== 'unique').length})</option>
+            </select>
+            <select id="item-picker-class" class="input-field input-field--sm">
+              <option value="all">Все типы</option>
+              ${classOptions.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+            </select>
+          </div>
+          <div id="item-picker-count" class="muted-note"></div>
+          <div id="item-picker-list" class="item-picker-list"></div>
+          <div class="item-picker-footer">
+            <button type="button" class="btn btn--ghost btn--sm" id="item-picker-default">По умолчанию</button>
+            <button type="button" class="btn btn--danger-ghost btn--sm" id="item-picker-clear">Очистить слот</button>
+          </div>
+        </div>
+      `;
+
+      window.POE2.openModal(`Выбор предмета — ${slotLabel}`, bodyHtml, (modalBody) => {
+        const searchEl = modalBody.querySelector('#item-picker-search');
+        const rarityEl = modalBody.querySelector('#item-picker-rarity');
+        const classEl = modalBody.querySelector('#item-picker-class');
+        const countEl = modalBody.querySelector('#item-picker-count');
+        const listEl = modalBody.querySelector('#item-picker-list');
+
+        function renderList() {
+          const q = (searchEl.value || '').trim().toLowerCase();
+          const rar = rarityEl.value;
+          const clsVal = classEl.value;
+
+          const matched = allItems.filter((it) => {
+            if (rar === 'unique' && it.rarity !== 'unique') return false;
+            if (rar === 'base' && it.rarity === 'unique') return false;
+            if (clsVal !== 'all' && (it.itemClassRu || it.itemClassEn) !== clsVal) return false;
+            if (!q) return true;
+            const hay = `${it.nameRu || ''} ${it.nameEn || ''} ${it.baseRu || ''} ${it.baseEn || ''} ${it.itemClassRu || ''} ${it.implicitRu || ''} ${(it.uniqueModsRu || []).join(' ')}`.toLowerCase();
+            return hay.includes(q);
+          });
+
+          const shown = matched.slice(0, 80);
+          countEl.textContent = matched.length > shown.length
+            ? `Показано ${shown.length} из ${matched.length} — уточните поиск`
+            : `Найдено: ${matched.length}`;
+
+          if (!shown.length) {
+            listEl.innerHTML = `<div class="empty-state">Ничего не найдено по запросу.</div>`;
+            return;
+          }
+
+          listEl.innerHTML = shown.map((it) => {
+            const isUnique = it.rarity === 'unique';
+            const modsPreview = isUnique && Array.isArray(it.uniqueModsRu) && it.uniqueModsRu.length
+              ? it.uniqueModsRu.slice(0, 2).join(' · ')
+              : (it.implicitRu || '');
+            return `
+              <button type="button" class="item-picker-row ${isUnique ? 'is-unique' : ''}" data-pick-item-id="${escapeHtml(it.id)}">
+                <span class="item-picker-thumb ${isUnique ? 'is-unique' : ''}">
+                  <img src="${escapeHtml(it.iconImg)}" alt="${escapeHtml(it.nameRu || it.nameEn)}" loading="lazy" />
+                </span>
+                <span class="item-picker-info">
+                  <span class="item-picker-title">
+                    <strong>${escapeHtml(it.nameRu || it.nameEn)}</strong>
+                    ${it.nameEn && it.nameRu !== it.nameEn ? `<span class="item-picker-en">${escapeHtml(it.nameEn)}</span>` : ''}
+                    ${it.twoHanded ? `<span class="tag-chip">2H</span>` : ''}
+                    ${isUnique ? `<span class="tag-chip tag-chip--unique">Уник</span>` : ''}
+                  </span>
+                  <span class="item-picker-sub">
+                    ${escapeHtml(it.itemClassRu || it.itemClassEn || '')}${it.baseRu && isUnique ? ` · ${escapeHtml(it.baseRu)}` : ''}${it.reqLevel ? ` · Ур. ${it.reqLevel}` : ''}
+                  </span>
+                  ${modsPreview ? `<span class="item-picker-mod">${escapeHtml(modsPreview)}</span>` : ''}
+                </span>
+              </button>
+            `;
+          }).join('');
+
+          listEl.querySelectorAll('[data-pick-item-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-pick-item-id');
+              store.setSlotItem(slotKey, id, tKey);
+              window.POE2.closeModal();
+              const picked = catalog.resolveItemById(id);
+              if (picked) {
+                window.POE2.showToast(`Экипировано: «${picked.nameRu || picked.nameEn}» (${tierLabel})`);
+              }
+            });
+          });
+        }
+
+        searchEl.addEventListener('input', renderList);
+        rarityEl.addEventListener('change', renderList);
+        classEl.addEventListener('change', renderList);
+        modalBody.querySelector('#item-picker-default')?.addEventListener('click', () => {
+          store.setSlotItem(slotKey, null, tKey);
+          window.POE2.closeModal();
+          window.POE2.showToast('Слот возвращён к предмету по умолчанию');
+        });
+        modalBody.querySelector('#item-picker-clear')?.addEventListener('click', () => {
+          store.setSlotItem(slotKey, '__empty__', tKey);
+          window.POE2.closeModal();
+          window.POE2.showToast('Слот очищен');
+        });
+
+        renderList();
+        searchEl.focus();
       });
     }
   };

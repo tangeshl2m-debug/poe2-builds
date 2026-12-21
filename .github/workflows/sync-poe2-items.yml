@@ -1,0 +1,42 @@
+name: Sync PoE 2 Items Database
+
+on:
+  schedule:
+    # Daily sync at 04:00 UTC
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-items:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync PoE 2 items from PoB2 & Trade2 RU API
+        run: node tools/sync_poe2_items.mjs
+
+      - name: Verify data integrity
+        run: node tools/verify_data.mjs
+
+      - name: Commit & push if items database changed
+        run: |
+          if git diff --quiet js/data/poe2ItemsDb.js; then
+            echo "No changes in js/data/poe2ItemsDb.js"
+            exit 0
+          fi
+          DATE_TAG=$(date -u +%Y%m%d)
+          sed -i "s/?v=[0-9a-zA-Z-]*/?v=sync-${DATE_TAG}/g" index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add js/data/poe2ItemsDb.js index.html
+          git commit -m "Auto-sync PoE 2 items database ($(date -u +%Y-%m-%d))"
+          git push origin main

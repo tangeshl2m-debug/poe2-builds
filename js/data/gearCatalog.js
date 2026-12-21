@@ -3311,6 +3311,56 @@
     return order[index] || 'weapon';
   }
 
+  function resolveItemById(itemId) {
+    if (!itemId || itemId === '__two_handed__' || itemId === '__empty__') return null;
+    if (GEAR_ITEMS[itemId]) return GEAR_ITEMS[itemId];
+    const db = window.POE2.ITEMS_DB;
+    if (db && db.byId && db.byId[itemId]) return db.byId[itemId];
+    return null;
+  }
+
+  function mapSlotKeyToFilterType(slotKey) {
+    if (slotKey === 'ring1' || slotKey === 'ring2' || slotKey === 'ring3') return 'ring';
+    if (slotKey === 'charm1' || slotKey === 'charm2' || slotKey === 'charm3') return 'charm';
+    return slotKey;
+  }
+
+  function getAllItemsForSlot(slotKey) {
+    const targetType = mapSlotKeyToFilterType(slotKey);
+    const seen = new Set();
+    const result = [];
+
+    const matches = (it) => {
+      if (!it || !it.slotType) return false;
+      if (targetType === 'offhand') {
+        return it.slotType === 'offhand' || (it.slotType === 'weapon' && !it.twoHanded);
+      }
+      return it.slotType === targetType;
+    };
+
+    const add = (it, isCurated) => {
+      if (!matches(it)) return;
+      const key = `${it.rarity === 'unique' ? 'U' : 'B'}|${String(it.nameEn || it.id).toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      result.push(Object.assign({ isCurated }, it));
+    };
+
+    Object.values(GEAR_ITEMS).forEach((it) => add(it, true));
+    const dbItems = (window.POE2.ITEMS_DB && window.POE2.ITEMS_DB.items) || [];
+    dbItems.forEach((it) => add(it, false));
+
+    result.sort((a, b) => {
+      const rarDiff = (a.rarity === 'unique' ? 0 : 1) - (b.rarity === 'unique' ? 0 : 1);
+      if (rarDiff !== 0) return rarDiff;
+      const curDiff = (a.isCurated ? 0 : 1) - (b.isCurated ? 0 : 1);
+      if (curDiff !== 0) return curDiff;
+      return String(a.nameRu || a.nameEn).localeCompare(String(b.nameRu || b.nameEn), 'ru');
+    });
+
+    return result;
+  }
+
   function createSlotPayload(slotKey, itemId, affixes, tierMeta, options = {}) {
     const {
       fallbackWeaponItem = null,
@@ -3319,6 +3369,7 @@
       lockReasonRu = '',
       lockBadgeRu = '',
       tierKey = tierMeta.key || 'endgame',
+      isCustom = false,
     } = options;
     const slotMeta = SLOT_META[slotKey] || { labelRu: slotKey, labelEn: slotKey };
 
@@ -3354,7 +3405,7 @@
       };
     }
 
-    if (!itemId) {
+    if (!itemId || itemId === '__empty__') {
       return {
         slotKey,
         slotLabelRu: slotMeta.labelRu,
@@ -3362,6 +3413,7 @@
         isTwoHandGhost: false,
         isEmpty: true,
         isLocked: false,
+        isCustom,
         emptyReason: emptyReason || 'Слот намеренно оставлен пустым',
         item: null,
         scaledStats: [],
@@ -3370,11 +3422,15 @@
       };
     }
 
-    const item = GEAR_ITEMS[itemId] || null;
+    const item = resolveItemById(itemId);
     const scaledStats = item
       ? (item.baseStatsRu || []).map((st) => ({ label: st.label, value: scaleBaseStat(st, tierMeta.scale) }))
       : [];
-    const tierAffixes = buildTierAffixes(slotKey, item, affixes, tierKey, false, '', false, '');
+    const customUniqueMods =
+      isCustom && item && item.rarity === 'unique' && Array.isArray(item.uniqueModsRu) && item.uniqueModsRu.length
+        ? item.uniqueModsRu
+        : null;
+    const tierAffixes = customUniqueMods || buildTierAffixes(slotKey, item, affixes, tierKey, false, '', false, '');
 
     return {
       slotKey,
@@ -3383,6 +3439,7 @@
       isTwoHandGhost: false,
       isEmpty: !item,
       isLocked: false,
+      isCustom,
       item,
       scaledStats,
       affixes: tierAffixes,
@@ -3399,6 +3456,8 @@
     SLOT_META,
     UNIQUE_FALLBACKS,
     BUILD_TIER_OVERRIDES,
+    resolveItemById,
+    getAllItemsForSlot,
 
     getLoadoutForState(state) {
       const sourceBuild = (window.POE2.BUILDS || []).find((b) => b.id === state.sourceBuildId);
@@ -3426,27 +3485,49 @@
         affixesBySlot[key] = g.affixes || [];
       });
 
+      const customTier = (state.customEquipment && state.customEquipment[tier.key]) || {};
+      const pickSlotId = (slotKey, fallbackId) => {
+        if (Object.prototype.hasOwnProperty.call(customTier, slotKey)) {
+          const entry = customTier[slotKey];
+          return typeof entry === 'string' ? entry : (entry && entry.itemId) || null;
+        }
+        return fallbackId;
+      };
+      const isSlotCustom = (slotKey) => Object.prototype.hasOwnProperty.call(customTier, slotKey);
+
       const hasWeaponSet2 = Boolean(loadout.weapon2);
       const useSet2 = weaponSetNum === 2 && hasWeaponSet2;
-      const wId = useSet2 ? loadout.weapon2 : loadout.weapon;
-      const oId = useSet2 ? (loadout.offhand2 !== undefined ? loadout.offhand2 : null) : loadout.offhand;
+      const wId = useSet2 ? loadout.weapon2 : pickSlotId('weapon', loadout.weapon);
+      const weaponItem = wId ? resolveItemById(wId) : null;
+      let oId = useSet2 ? (loadout.offhand2 !== undefined ? loadout.offhand2 : null) : pickSlotId('offhand', loadout.offhand);
+      if (!useSet2) {
+        if (weaponItem && weaponItem.twoHanded) {
+          oId = '__two_handed__';
+        } else if (oId === '__two_handed__' && (!weaponItem || !weaponItem.twoHanded)) {
+          oId = null;
+        }
+      }
 
-      const isHollowPalm = buildId === 'monk_martial_hollow_palm' && state.classId === 'monk' && tier.key !== 'budget';
+      const isHollowPalm = buildId === 'monk_martial_hollow_palm' && state.classId === 'monk' && tier.key !== 'budget' && !isSlotCustom('weapon');
       const emptyMsg = isHollowPalm
         ? 'Оружие и вторая рука должны быть пустыми для работы ключевого таланта «Пустая ладонь» (Hollow Palm).'
         : 'Слот свободен.';
 
-      const weaponItem = wId ? GEAR_ITEMS[wId] : null;
       const charms = Array.isArray(loadout.charms) ? loadout.charms : ['stone_charm', 'thawing_charm', 'ruby_charm'];
 
-      const charm2Locked = tier.charmSlots < 2;
-      const charm3Locked = tier.charmSlots < 3;
+      const charm2Locked = tier.charmSlots < 2 && !isSlotCustom('charm2');
+      const charm3Locked = tier.charmSlots < 3 && !isSlotCustom('charm3');
 
-      const charm1Item = GEAR_ITEMS[charms[0] || 'stone_charm'];
-      const charm2Item = GEAR_ITEMS[charms[1] || 'thawing_charm'];
-      const charm3Item = GEAR_ITEMS[charms[2] || 'ruby_charm'];
+      const c1Id = pickSlotId('charm1', charms[0] || 'stone_charm');
+      const c2Id = pickSlotId('charm2', charms[1] || 'thawing_charm');
+      const c3Id = pickSlotId('charm3', charms[2] || 'ruby_charm');
+      const charm1Item = resolveItemById(c1Id);
+      const charm2Item = resolveItemById(c2Id);
+      const charm3Item = resolveItemById(c3Id);
       const charmHint = (cItem) => (cItem && cItem.baseStatsRu && cItem.baseStatsRu[0] ? [cItem.baseStatsRu[0].value] : ['Авто-срабатывание в бою']);
-      const manaFlaskAffixes = loadout.manaFlask === 'melting_maelstrom'
+      const lfId = pickSlotId('lifeFlask', loadout.lifeFlask);
+      const mfId = pickSlotId('manaFlask', loadout.manaFlask);
+      const manaFlaskAffixes = mfId === 'melting_maelstrom'
         ? ['Мгновенное восполнение 100% маны', 'Сброс перезарядки при убийстве']
         : ['Ускоренное восполнение маны', 'Сниженный расход зарядов'];
       const lifeFlaskAffixes = (affixesBySlot.lifeFlask || []).some((x) => /маны|mana/i.test(x))
@@ -3454,40 +3535,43 @@
         : affixesBySlot.lifeFlask;
 
       const slots = {
-        weapon: createSlotPayload('weapon', wId, affixesBySlot.weapon, tier, { emptyReason: emptyMsg, tierKey: tier.key }),
-        offhand: createSlotPayload('offhand', oId, affixesBySlot.offhand, tier, { fallbackWeaponItem: weaponItem, emptyReason: emptyMsg, tierKey: tier.key }),
-        helmet: createSlotPayload('helmet', loadout.helmet, affixesBySlot.helmet, tier, { tierKey: tier.key }),
-        body: createSlotPayload('body', loadout.body, affixesBySlot.body, tier, { tierKey: tier.key }),
-        gloves: createSlotPayload('gloves', loadout.gloves, affixesBySlot.gloves, tier, { tierKey: tier.key }),
-        boots: createSlotPayload('boots', loadout.boots, affixesBySlot.boots, tier, { tierKey: tier.key }),
-        belt: createSlotPayload('belt', loadout.belt, affixesBySlot.belt, tier, { tierKey: tier.key }),
-        amulet: createSlotPayload('amulet', loadout.amulet, affixesBySlot.amulet, tier, { tierKey: tier.key }),
-        ring1: createSlotPayload('ring1', loadout.ring1, affixesBySlot.ring1, tier, { tierKey: tier.key }),
-        ring2: createSlotPayload('ring2', loadout.ring2, affixesBySlot.ring1, tier, { tierKey: tier.key }),
-        lifeFlask: createSlotPayload('lifeFlask', loadout.lifeFlask, lifeFlaskAffixes, tier, { tierKey: tier.key }),
-        manaFlask: createSlotPayload('manaFlask', loadout.manaFlask, manaFlaskAffixes, tier, { tierKey: tier.key }),
-        charm1: createSlotPayload('charm1', charms[0] || 'stone_charm', charmHint(charm1Item), tier, { tierKey: tier.key }),
-        charm2: createSlotPayload('charm2', charms[1] || 'thawing_charm', charmHint(charm2Item), tier, {
+        weapon: createSlotPayload('weapon', wId, affixesBySlot.weapon, tier, { emptyReason: emptyMsg, tierKey: tier.key, isCustom: !useSet2 && isSlotCustom('weapon') }),
+        offhand: createSlotPayload('offhand', oId, affixesBySlot.offhand, tier, { fallbackWeaponItem: weaponItem, emptyReason: emptyMsg, tierKey: tier.key, isCustom: !useSet2 && isSlotCustom('offhand') }),
+        helmet: createSlotPayload('helmet', pickSlotId('helmet', loadout.helmet), affixesBySlot.helmet, tier, { tierKey: tier.key, isCustom: isSlotCustom('helmet') }),
+        body: createSlotPayload('body', pickSlotId('body', loadout.body), affixesBySlot.body, tier, { tierKey: tier.key, isCustom: isSlotCustom('body') }),
+        gloves: createSlotPayload('gloves', pickSlotId('gloves', loadout.gloves), affixesBySlot.gloves, tier, { tierKey: tier.key, isCustom: isSlotCustom('gloves') }),
+        boots: createSlotPayload('boots', pickSlotId('boots', loadout.boots), affixesBySlot.boots, tier, { tierKey: tier.key, isCustom: isSlotCustom('boots') }),
+        belt: createSlotPayload('belt', pickSlotId('belt', loadout.belt), affixesBySlot.belt, tier, { tierKey: tier.key, isCustom: isSlotCustom('belt') }),
+        amulet: createSlotPayload('amulet', pickSlotId('amulet', loadout.amulet), affixesBySlot.amulet, tier, { tierKey: tier.key, isCustom: isSlotCustom('amulet') }),
+        ring1: createSlotPayload('ring1', pickSlotId('ring1', loadout.ring1), affixesBySlot.ring1, tier, { tierKey: tier.key, isCustom: isSlotCustom('ring1') }),
+        ring2: createSlotPayload('ring2', pickSlotId('ring2', loadout.ring2), affixesBySlot.ring1, tier, { tierKey: tier.key, isCustom: isSlotCustom('ring2') }),
+        lifeFlask: createSlotPayload('lifeFlask', lfId, lifeFlaskAffixes, tier, { tierKey: tier.key, isCustom: isSlotCustom('lifeFlask') }),
+        manaFlask: createSlotPayload('manaFlask', mfId, manaFlaskAffixes, tier, { tierKey: tier.key, isCustom: isSlotCustom('manaFlask') }),
+        charm1: createSlotPayload('charm1', c1Id, charmHint(charm1Item), tier, { tierKey: tier.key, isCustom: isSlotCustom('charm1') }),
+        charm2: createSlotPayload('charm2', c2Id, charmHint(charm2Item), tier, {
           tierKey: tier.key,
           isLocked: charm2Locked,
           lockBadgeRu: 'Т10',
           lockReasonRu: '2-я ячейка оберега открывается к этапу «Средний (Т10)» после задания в кампании и на поясах 65+ уровня.',
+          isCustom: isSlotCustom('charm2'),
         }),
-        charm3: createSlotPayload('charm3', charms[2] || 'ruby_charm', charmHint(charm3Item), tier, {
+        charm3: createSlotPayload('charm3', c3Id, charmHint(charm3Item), tier, {
           tierKey: tier.key,
           isLocked: charm3Locked,
           lockBadgeRu: 'Т15+',
           lockReasonRu: '3-я ячейка оберега открывается в «Топ Эндгейме (Т15+)» на поясах высокого уровня с 3 гнездами.',
+          isCustom: isSlotCustom('charm3'),
         }),
       };
 
-      if (state.ascendancyId === 'ritualist' || baseLoadout.ring3) {
-        const ring3Locked = tier.key === 'budget' && loadout.ring3 === null;
-        slots.ring3 = createSlotPayload('ring3', loadout.ring3 || loadout.ring1, affixesBySlot.ring1, tier, {
+      if (state.ascendancyId === 'ritualist' || baseLoadout.ring3 || isSlotCustom('ring3')) {
+        const ring3Locked = tier.key === 'budget' && loadout.ring3 === null && !isSlotCustom('ring3');
+        slots.ring3 = createSlotPayload('ring3', pickSlotId('ring3', loadout.ring3 || loadout.ring1), affixesBySlot.ring1, tier, {
           tierKey: tier.key,
           isLocked: ring3Locked,
           lockBadgeRu: 'Восх.',
           lockReasonRu: 'Третье кольцо открывается талантом Восхождения Ритуалистки «Неосквернённая плоть» к этапу «Средний (Т10)».',
+          isCustom: isSlotCustom('ring3'),
         });
       }
 

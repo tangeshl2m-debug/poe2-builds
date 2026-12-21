@@ -75,6 +75,7 @@
       jewels: deepClone(firstBuild.defaultJewels || {}),
       gearTier: 'endgame',
       gearStats: window.POE2.TreeUtils.getDefaultGearProfile(cls, 'endgame'),
+      customEquipment: { budget: {}, mid: {}, endgame: {} },
       allocatedAscNodes: getBuildAscAllocation(cls, asc, firstBuild),
       ascendancyOrder: deepClone(firstBuild.ascendancyOrder),
       skills: deepClone(firstBuild.skills),
@@ -203,6 +204,7 @@
       state.jewels = deepClone(b.defaultJewels || {});
       state.gearTier = 'endgame';
       state.gearStats = window.POE2.TreeUtils.getDefaultGearProfile(cls, 'endgame');
+      state.customEquipment = { budget: {}, mid: {}, endgame: {} };
       state.ascendancyOrder = deepClone(b.ascendancyOrder || []);
       state.allocatedAscNodes = getBuildAscAllocation(cls, asc, b);
       state.skills = deepClone(b.skills);
@@ -261,6 +263,36 @@
       this.ensureCustomMode();
       state.gearStats[key] = Number(value) || 0;
       notify('gearChanged');
+    },
+
+    setSlotItem(slotKey, itemId, tierKey) {
+      const tKey = ['budget', 'mid', 'endgame'].includes(tierKey) ? tierKey : (state.gearTier || 'endgame');
+      this.ensureCustomMode();
+      if (!state.customEquipment || typeof state.customEquipment !== 'object') {
+        state.customEquipment = { budget: {}, mid: {}, endgame: {} };
+      }
+      if (!state.customEquipment[tKey]) state.customEquipment[tKey] = {};
+      if (itemId === null || itemId === undefined) {
+        delete state.customEquipment[tKey][slotKey];
+      } else {
+        state.customEquipment[tKey][slotKey] = { itemId: String(itemId) };
+      }
+      notify('gearChanged');
+    },
+
+    setGuideContent(patch) {
+      if (!patch || typeof patch !== 'object') return;
+      this.ensureCustomMode();
+      if (Array.isArray(patch.pros)) state.pros = patch.pros.map((s) => String(s).trim()).filter(Boolean);
+      if (Array.isArray(patch.cons)) state.cons = patch.cons.map((s) => String(s).trim()).filter(Boolean);
+      if (patch.levelingNotes !== undefined) state.levelingNotes = String(patch.levelingNotes);
+      if (patch.rotation && typeof patch.rotation === 'object') {
+        state.rotation = {
+          clear: Array.isArray(patch.rotation.clear) ? deepClone(patch.rotation.clear) : ((state.rotation && state.rotation.clear) || []),
+          boss: Array.isArray(patch.rotation.boss) ? deepClone(patch.rotation.boss) : ((state.rotation && state.rotation.boss) || []),
+        };
+      }
+      notify('guideChanged');
     },
 
     cloneToCustom(newTitle) {
@@ -526,6 +558,7 @@
         skills: deepClone(state.skills),
         rotation: deepClone(state.rotation),
         gear: deepClone(state.gear),
+        customEquipment: deepClone(state.customEquipment || { budget: {}, mid: {}, endgame: {} }),
         pros: deepClone(state.pros),
         cons: deepClone(state.cons),
         levelingNotes: state.levelingNotes,
@@ -557,6 +590,9 @@
       state.skills = deepClone(saved.skills);
       state.rotation = deepClone(saved.rotation);
       state.gear = deepClone(saved.gear);
+      state.customEquipment = saved.customEquipment && typeof saved.customEquipment === 'object'
+        ? deepClone(saved.customEquipment)
+        : { budget: {}, mid: {}, endgame: {} };
       state.pros = deepClone(saved.pros || []);
       state.cons = deepClone(saved.cons || []);
       state.levelingNotes = saved.levelingNotes || '';
@@ -591,8 +627,13 @@
         jewels: state.jewels,
         gearTier: state.gearTier,
         gearStats: state.gearStats,
+        customEquipment: state.customEquipment || { budget: {}, mid: {}, endgame: {} },
         allocatedAscNodes: state.allocatedAscNodes,
-        skills: state.skills
+        skills: state.skills,
+        rotation: state.rotation,
+        pros: state.pros,
+        cons: state.cons,
+        levelingNotes: state.levelingNotes
       };
     },
 
@@ -625,15 +666,31 @@
       state.jewels = rawObj.jewels && typeof rawObj.jewels === 'object' ? deepClone(rawObj.jewels) : {};
       state.gearTier = rawObj.gearTier || 'endgame';
       state.gearStats = rawObj.gearStats ? deepClone(rawObj.gearStats) : window.POE2.TreeUtils.getDefaultGearProfile(cls, state.gearTier);
+      state.customEquipment = rawObj.customEquipment && typeof rawObj.customEquipment === 'object'
+        ? deepClone(rawObj.customEquipment)
+        : { budget: {}, mid: {}, endgame: {} };
       state.allocatedAscNodes = Array.isArray(rawObj.allocatedAscNodes) ? rawObj.allocatedAscNodes.map(String) : [getRealAscStartId(cls, asc)];
       if (rawObj.skills && Array.isArray(rawObj.skills.active)) {
-        state.skills = deepClone(rawObj.skills);
+        state.skills = {
+          active: deepClone(rawObj.skills.active),
+          spiritGems: Array.isArray(rawObj.skills.spiritGems) ? deepClone(rawObj.skills.spiritGems) : [],
+        };
       } else {
         state.skills = deepClone(baseBuild.skills);
       }
       state.stagesSnapshot = deepClone(baseBuild.stages);
       state.gear = deepClone(baseBuild.gear);
-      state.rotation = deepClone(baseBuild.rotation);
+      if (rawObj.rotation && (Array.isArray(rawObj.rotation.clear) || Array.isArray(rawObj.rotation.boss))) {
+        state.rotation = {
+          clear: Array.isArray(rawObj.rotation.clear) ? deepClone(rawObj.rotation.clear) : [],
+          boss: Array.isArray(rawObj.rotation.boss) ? deepClone(rawObj.rotation.boss) : [],
+        };
+      } else {
+        state.rotation = deepClone(baseBuild.rotation);
+      }
+      state.pros = Array.isArray(rawObj.pros) ? deepClone(rawObj.pros) : deepClone(baseBuild.pros || []);
+      state.cons = Array.isArray(rawObj.cons) ? deepClone(rawObj.cons) : deepClone(baseBuild.cons || []);
+      state.levelingNotes = rawObj.levelingNotes !== undefined ? String(rawObj.levelingNotes) : (baseBuild.levelingNotes || '');
       notify('buildLoaded');
     },
 
@@ -676,17 +733,17 @@
       state.jewels = {};
       state.gearTier = 'endgame';
       state.gearStats = window.POE2.TreeUtils.getDefaultGearProfile(cls, 'endgame');
+      state.customEquipment = { budget: {}, mid: {}, endgame: {} };
       state.allocatedAscNodes = [getRealAscStartId(cls, asc)];
       state.ascendancyOrder = [];
       state.skills = {
         active: [],
-        spiritAuras: [],
-        spiritBudget: 100
+        spiritGems: []
       };
       state.stagesSnapshot = deepClone(classFallback.stages);
       state.gear = deepClone(classFallback.gear);
-      state.rotation = ['Соберите связки камней на вкладке «Скилы и связки» и отметьте узлы на «Древе пассивок».'];
-      state.pros = ['Гибкая настройка с нуля'];
+      state.rotation = { clear: [], boss: [] };
+      state.pros = [];
       state.cons = [];
       state.levelingNotes = '';
       state.treeOptions.tourIndex = 0;
