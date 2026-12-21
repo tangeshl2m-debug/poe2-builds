@@ -10,30 +10,31 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/theme.css?v=20261221-items-db" />
-  <link rel="stylesheet" href="css/layout.css?v=20261221-items-db" />
-  <link rel="stylesheet" href="css/components.css?v=20261221-items-db" />
+  <link rel="stylesheet" href="css/theme.css?v=20261221-full-i18n" />
+  <link rel="stylesheet" href="css/layout.css?v=20261221-full-i18n" />
+  <link rel="stylesheet" href="css/components.css?v=20261221-full-i18n" />
 
-  <script defer src="js/data/classes.js?v=20261221-items-db"></script>
-  <script defer src="js/data/gems.js?v=20261221-items-db"></script>
-  <script defer src="js/data/poe2RealTree.js?v=20261221-items-db"></script>
-  <script defer src="js/data/realBuildPaths.js?v=20261221-items-db"></script>
-  <script defer src="js/data/treeI18n.js?v=20261221-items-db"></script>
-  <script defer src="js/data/jewels.js?v=20261221-items-db"></script>
-  <script defer src="js/data/passiveTree.js?v=20261221-items-db"></script>
-  <script defer src="js/data/poe2ItemsDb.js?v=20261221-items-db"></script>
-  <script defer src="js/data/gearCatalog.js?v=20261221-items-db"></script>
-  <script defer src="js/data/builds.js?v=20261221-items-db"></script>
-  <script defer src="js/config/supabaseConfig.js?v=20261221-items-db"></script>
-  <script defer src="js/engine/shareCodec.js?v=20261221-items-db"></script>
-  <script defer src="js/engine/communityService.js?v=20261221-items-db"></script>
-  <script defer src="js/engine/state.js?v=20261221-items-db"></script>
-  <script defer src="js/views/classBuildsView.js?v=20261221-items-db"></script>
-  <script defer src="js/views/treeRenderer.js?v=20261221-items-db"></script>
-  <script defer src="js/views/skillsView.js?v=20261221-items-db"></script>
-  <script defer src="js/views/gearGuideView.js?v=20261221-items-db"></script>
-  <script defer src="js/views/communityView.js?v=20261221-items-db"></script>
-  <script defer src="js/app.js?v=20261221-items-db"></script>
+  <script defer src="js/data/classes.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/gems.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/poe2RealTree.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/realBuildPaths.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/treeI18n.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/jewels.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/passiveTree.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/poe2ItemsDb.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/gearCatalog.js?v=20261221-full-i18n"></script>
+  <script defer src="js/data/builds.js?v=20261221-full-i18n"></script>
+  <script defer src="js/config/supabaseConfig.js?v=20261221-full-i18n"></script>
+  <script defer src="js/engine/shareCodec.js?v=20261221-full-i18n"></script>
+  <script defer src="js/engine/communityService.js?v=20261221-full-i18n"></script>
+  <script defer src="js/engine/i18n.js?v=20261221-full-i18n"></script>
+  <script defer src="js/engine/state.js?v=20261221-full-i18n"></script>
+  <script defer src="js/views/classBuildsView.js?v=20261221-full-i18n"></script>
+  <script defer src="js/views/treeRenderer.js?v=20261221-full-i18n"></script>
+  <script defer src="js/views/skillsView.js?v=20261221-full-i18n"></script>
+  <script defer src="js/views/gearGuideView.js?v=20261221-full-i18n"></script>
+  <script defer src="js/views/communityView.js?v=20261221-full-i18n"></script>
+  <script defer src="js/app.js?v=20261221-full-i18n"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -52,39 +53,39 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">Exile Forge <span class="brand-version">PoE 2 · v3.7</span></div>
-          <div class="brand-subtitle">Билдостроитель и схемы развития</div>
+          <div class="brand-title">Exile Forge <span class="brand-version">PoE 2 · v3.8</span></div>
+          <div class="brand-subtitle" data-i18n="brand.subtitle">Билдостроитель и схемы развития</div>
         </div>
       </div>
 
       <div class="top-bar__active-build">
         <div id="header-build-pill" class="active-build-pill"></div>
-        <span id="header-mode-badge" class="mode-badge mode-badge--curated">Встроенный гайд</span>
+        <span id="header-mode-badge" class="mode-badge mode-badge--curated" data-i18n="header.mode.curated">Встроенный гайд</span>
       </div>
 
       <div class="top-bar__actions">
-        <button id="btn-auth-account" class="btn btn--ghost" title="Войти или зарегистрироваться по Email">
+        <button id="btn-auth-account" class="btn btn--ghost" data-i18n-title="header.account.title" title="Войти или зарегистрироваться по Email">
           Аккаунт
         </button>
-        <button id="btn-toggle-lang" class="btn btn--ghost" title="Переключить язык названий и описаний узлов (RU / EN)">
+        <button id="btn-toggle-lang" class="btn btn--ghost" data-i18n-title="header.lang.title" title="Переключить язык названий и описаний узлов (RU / EN)">
           RU / EN
         </button>
-        <button id="btn-share-url" class="btn btn--secondary" title="Скопировать короткую ссылку на ваш текущий билд">
+        <button id="btn-share-url" class="btn btn--secondary" data-i18n="header.share" data-i18n-title="header.share.title" title="Скопировать короткую ссылку на ваш текущий билд">
           Поделиться
         </button>
-        <button id="btn-compare-builds" class="btn btn--ghost" title="Сравнить два билда по DPS, EHP, пассивкам и скилам">
+        <button id="btn-compare-builds" class="btn btn--ghost" data-i18n="header.compare" data-i18n-title="header.compare.title" title="Сравнить два билда по DPS, EHP, пассивкам и скилам">
           Сравнить
         </button>
-        <button id="btn-clone-build" class="btn btn--ghost" title="Скопировать текущий билд для свободного редактирования">
+        <button id="btn-clone-build" class="btn btn--ghost" data-i18n="header.clone" data-i18n-title="header.clone.title" title="Скопировать текущий билд для свободного редактирования">
           Клонировать
         </button>
-        <button id="btn-save-build" class="btn btn--primary" title="Сохранить билд в локальное хранилище">
+        <button id="btn-save-build" class="btn btn--primary" data-i18n="header.save" data-i18n-title="header.save.title" title="Сохранить билд в локальное хранилище">
           Сохранить
         </button>
-        <button id="btn-export-import" class="btn btn--ghost" title="Экспорт и импорт Path of Building 2 / JSON / ссылки">
+        <button id="btn-export-import" class="btn btn--ghost" data-i18n="header.export" data-i18n-title="header.export.title" title="Экспорт и импорт Path of Building 2 / JSON / ссылки">
           PoB2 / JSON
         </button>
-        <button id="btn-reset-build" class="btn btn--danger-ghost" title="Сбросить изменения к исходному состоянию">
+        <button id="btn-reset-build" class="btn btn--danger-ghost" data-i18n="header.reset" data-i18n-title="header.reset.title" title="Сбросить изменения к исходному состоянию">
           Сбросить
         </button>
       </div>
@@ -100,22 +101,22 @@
             <div class="dossier-header">
               <div id="sidebar-class-crest" class="class-crest-box"></div>
               <div class="dossier-identity">
-                <label class="field-label" for="sidebar-class-select">Класс персонажа</label>
+                <label class="field-label" for="sidebar-class-select" data-i18n="sidebar.class">Класс персонажа</label>
                 <select id="sidebar-class-select" class="select-input"></select>
-                <label class="field-label mt-8" for="sidebar-asc-select">Восхождение</label>
+                <label class="field-label mt-8" for="sidebar-asc-select" data-i18n="sidebar.asc">Восхождение</label>
                 <select id="sidebar-asc-select" class="select-input"></select>
               </div>
             </div>
             <div class="mt-10">
-              <label class="field-label" for="sidebar-build-select">Выбор билда</label>
+              <label class="field-label" for="sidebar-build-select" data-i18n="sidebar.build">Выбор билда</label>
               <div style="display:flex;gap:5px;align-items:center;">
-                <button id="btn-prev-build" type="button" class="icon-btn" style="width:30px;height:30px;flex-shrink:0;" title="Предыдущий билд" aria-label="Предыдущий билд">◀</button>
+                <button id="btn-prev-build" type="button" class="icon-btn" style="width:30px;height:30px;flex-shrink:0;" data-i18n-title="sidebar.prevBuild" data-i18n-aria="sidebar.prevBuild" title="Предыдущий билд" aria-label="Предыдущий билд">◀</button>
                 <select id="sidebar-build-select" class="select-input" style="min-width:0;"></select>
-                <button id="btn-next-build" type="button" class="icon-btn" style="width:30px;height:30px;flex-shrink:0;" title="Следующий билд" aria-label="Следующий билд">▶</button>
+                <button id="btn-next-build" type="button" class="icon-btn" style="width:30px;height:30px;flex-shrink:0;" data-i18n-title="sidebar.nextBuild" data-i18n-aria="sidebar.nextBuild" title="Следующий билд" aria-label="Следующий билд">▶</button>
               </div>
             </div>
             <div id="sidebar-build-name-wrap" class="build-title-edit mt-8">
-              <label class="field-label" for="sidebar-build-name">Название (можно переименовать)</label>
+              <label class="field-label" for="sidebar-build-name" data-i18n="sidebar.buildName">Название (можно переименовать)</label>
               <input id="sidebar-build-name" type="text" class="text-input" maxlength="64" />
             </div>
           </section>
@@ -123,41 +124,41 @@
           <!-- Progression Stage Selector -->
           <section class="dossier-section">
             <div class="section-heading">
-              <span>Этап прогрессии</span>
+              <span data-i18n="sidebar.stage">Этап прогрессии</span>
               <span id="sidebar-stage-level" class="stage-level-tag">Ур. 85+</span>
             </div>
-            <div id="stage-pills" class="stage-pills" role="group" aria-label="Этап прогрессии">
-              <button type="button" class="stage-pill" data-stage="acts">Акты 1–3</button>
-              <button type="button" class="stage-pill" data-stage="cruel">Жестокий</button>
-              <button type="button" class="stage-pill is-active" data-stage="endgame">Эндгейм</button>
+            <div id="stage-pills" class="stage-pills" role="group" data-i18n-aria="sidebar.stage" aria-label="Этап прогрессии">
+              <button type="button" class="stage-pill" data-stage="acts" data-i18n="sidebar.stage.acts">Акты 1–3</button>
+              <button type="button" class="stage-pill" data-stage="cruel" data-i18n="sidebar.stage.cruel">Жестокий</button>
+              <button type="button" class="stage-pill is-active" data-stage="endgame" data-i18n="sidebar.stage.endgame">Эндгейм</button>
             </div>
           </section>
 
           <!-- Live Computed Stats Ledger -->
           <section class="dossier-section">
             <div class="section-heading">
-              <span>Сводка характеристик</span>
+              <span data-i18n="sidebar.stats">Сводка характеристик</span>
               <span id="sidebar-points-badge" class="points-counter">0 / 123</span>
             </div>
 
             <div class="points-bars">
               <div class="point-meter">
                 <div class="point-meter__row">
-                  <span>Пассивные очки</span>
+                  <span data-i18n="sidebar.passives">Пассивные очки</span>
                   <strong id="stat-passives-count" class="tabular">0 / 123</strong>
                 </div>
                 <div class="meter-track"><div id="meter-passives" class="meter-fill meter-fill--gold"></div></div>
               </div>
               <div class="point-meter">
                 <div class="point-meter__row">
-                  <span>Очки восхождения</span>
+                  <span data-i18n="sidebar.ascPoints">Очки восхождения</span>
                   <strong id="stat-asc-count" class="tabular">0 / 8</strong>
                 </div>
                 <div class="meter-track"><div id="meter-asc" class="meter-fill meter-fill--crimson"></div></div>
               </div>
               <div class="point-meter">
                 <div class="point-meter__row">
-                  <span>Резерв Духа (Spirit)</span>
+                  <span data-i18n="sidebar.spirit">Резерв Духа (Spirit)</span>
                   <strong id="stat-spirit-count" class="tabular">0 / 100</strong>
                 </div>
                 <div class="meter-track"><div id="meter-spirit" class="meter-fill meter-fill--spirit"></div></div>
@@ -166,50 +167,50 @@
 
             <div class="attr-triad">
               <div class="attr-box attr-box--str">
-                <span class="attr-label">Сила</span>
+                <span class="attr-label" data-i18n="sidebar.attr.str">Сила</span>
                 <strong id="stat-str" class="tabular">0</strong>
               </div>
               <div class="attr-box attr-box--dex">
-                <span class="attr-label">Ловк.</span>
+                <span class="attr-label" data-i18n="sidebar.attr.dex">Ловк.</span>
                 <strong id="stat-dex" class="tabular">0</strong>
               </div>
               <div class="attr-box attr-box--int">
-                <span class="attr-label">Инт.</span>
+                <span class="attr-label" data-i18n="sidebar.attr.int">Инт.</span>
                 <strong id="stat-int" class="tabular">0</strong>
               </div>
             </div>
 
             <div class="stats-grid">
               <div class="stat-row">
-                <span>Здоровье</span>
+                <span data-i18n="sidebar.stat.life">Здоровье</span>
                 <strong id="stat-life" class="tabular text-life">0</strong>
               </div>
               <div class="stat-row">
-                <span>Энергощит</span>
+                <span data-i18n="sidebar.stat.es">Энергощит</span>
                 <strong id="stat-es" class="tabular text-es">0</strong>
               </div>
               <div class="stat-row">
-                <span>Мана</span>
+                <span data-i18n="sidebar.stat.mana">Мана</span>
                 <strong id="stat-mana" class="tabular text-mana">0</strong>
               </div>
               <div class="stat-row">
-                <span>Броня / Уклон.</span>
+                <span data-i18n="sidebar.stat.def">Броня / Уклон.</span>
                 <strong id="stat-def" class="tabular">0 / 0</strong>
               </div>
               <div class="stat-row">
-                <span>Крит. шанс (бонус)</span>
+                <span data-i18n="sidebar.stat.crit">Крит. шанс (бонус)</span>
                 <strong id="stat-crit" class="tabular">+0%</strong>
               </div>
               <div class="stat-row">
-                <span>Резисты (О/Х/М/Хс)</span>
+                <span data-i18n="sidebar.stat.res">Резисты (О/Х/М/Хс)</span>
                 <strong id="stat-res" class="tabular">75/75/75/0</strong>
               </div>
               <div class="stat-row">
-                <span>Эффективное ХП (EHP)</span>
+                <span data-i18n="sidebar.stat.ehp">Эффективное ХП (EHP)</span>
                 <strong id="stat-ehp" class="tabular text-gold">0</strong>
               </div>
               <div class="stat-row stat-row--highlight">
-                <span>Оценка УВС (DPS)</span>
+                <span data-i18n="sidebar.stat.dps">Оценка УВС (DPS)</span>
                 <strong id="stat-dps" class="tabular text-gold">0</strong>
               </div>
             </div>
@@ -220,7 +221,7 @@
           <!-- Saved Custom Builds -->
           <section class="dossier-section">
             <div class="section-heading">
-              <span>Мои билды</span>
+              <span data-i18n="sidebar.saved">Мои билды</span>
               <span id="saved-builds-count" class="muted-count">0</span>
             </div>
             <div id="saved-builds-list" class="saved-builds-list"></div>
@@ -230,26 +231,26 @@
 
       <!-- Main Stage Area -->
       <main class="main-stage">
-        <nav class="stage-tabs" role="tablist" aria-label="Разделы билдостроителя">
+        <nav class="stage-tabs" role="tablist" data-i18n-aria="tab.aria" aria-label="Разделы билдостроителя">
           <button type="button" class="stage-tab is-active" data-tab="classes" role="tab" aria-selected="true">
             <span class="tab-icon">⚔</span>
-            <span>Классы и билды</span>
+            <span data-i18n="tab.classes">Классы и билды</span>
           </button>
           <button type="button" class="stage-tab" data-tab="tree" role="tab" aria-selected="false">
             <span class="tab-icon">❖</span>
-            <span>Древо пассивок и схемы</span>
+            <span data-i18n="tab.tree">Древо пассивок и схемы</span>
           </button>
           <button type="button" class="stage-tab" data-tab="skills" role="tab" aria-selected="false">
             <span class="tab-icon">◈</span>
-            <span>Скилы и связки</span>
+            <span data-i18n="tab.skills">Скилы и связки</span>
           </button>
           <button type="button" class="stage-tab" data-tab="guide" role="tab" aria-selected="false">
             <span class="tab-icon">✦</span>
-            <span>Снаряжение и гайд</span>
+            <span data-i18n="tab.guide">Снаряжение и гайд</span>
           </button>
           <button type="button" class="stage-tab" data-tab="community" role="tab" aria-selected="false">
             <span class="tab-icon">✧</span>
-            <span>Свои билды и сообщество</span>
+            <span data-i18n="tab.community">Свои билды и сообщество</span>
           </button>
         </nav>
 

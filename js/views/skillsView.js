@@ -61,8 +61,11 @@
 
   window.POE2.SkillsView = {
     render(container) {
+      const i18n = window.POE2.I18n;
+      const t = (k, v) => (i18n ? i18n.t(k, v) : k);
       const store = window.POE2.Store;
       const state = store.getState();
+      const isEn = state.lang === 'en';
       const stats = store.getComputedStats();
       const lookup = window.POE2.GemLookup;
       const gemUtils = window.POE2.GemUtils;
@@ -70,7 +73,7 @@
       const spiritPct = Math.min(100, Math.round((stats.spiritUsed / Math.max(1, stats.spiritMax)) * 100));
       const spiritOver = stats.spiritUsed > stats.spiritMax;
 
-      const attrLabel = { str: 'Сила', dex: 'Ловк.', int: 'Инт.' };
+      const attrLabel = isEn ? { str: 'Str', dex: 'Dex', int: 'Int' } : { str: 'Сила', dex: 'Ловк.', int: 'Инт.' };
 
       const activeHtml = state.skills.active.map((slot, idx) => {
         const mainGem = lookup[slot.gemId];
@@ -102,7 +105,7 @@
               <div class="gem-socket-wrap">
                 <span class="gem-link-bar"></span>
                 <button type="button" class="gem-node gem-node--empty" data-pick-support="active" data-skill-idx="${idx}" data-sup-idx="${i}">
-                  <span>+ Поддержка</span>
+                  <span>${escapeHtml(t('skills.addSupport'))}</span>
                 </button>
               </div>
             `);
@@ -113,22 +116,22 @@
           <div class="skill-link-row">
             <div class="skill-link-row__top">
               <div class="skill-link-row__title">
-                <span class="tag-chip" style="color:var(--gold-bright);border-color:var(--gold-dim);">${escapeHtml(slot.role || 'Умение')}</span>
-                <span class="tag-chip">Оружие: ${escapeHtml(slot.weaponSet || 'I')}</span>
+                <span class="tag-chip" style="color:var(--gold-bright);border-color:var(--gold-dim);">${escapeHtml(slot.role || (isEn ? 'Skill' : 'Умение'))}</span>
+                <span class="tag-chip">${escapeHtml(t('skills.weapon'))} ${escapeHtml(slot.weaponSet || 'I')}</span>
                 ${mainGem ? `<span class="tag-chip" style="color:${reqMet ? '#6cd495' : '#ff8a8a'};border-color:${reqMet ? 'rgba(77,166,107,0.4)' : 'rgba(217,75,75,0.45)'};">
-                  ${attrLabel[mainGem.attr] || 'Атр.'}: ${reqVal} ${reqMet ? '✓' : '⚠'}
+                  ${attrLabel[mainGem.attr] || (isEn ? 'Attr.' : 'Атр.')}: ${reqVal} ${reqMet ? '✓' : '⚠'}
                 </span>` : ''}
-                <span class="tag-chip" style="color:var(--mana);">Цена: ${manaCost} маны</span>
-                ${mainGem && mainGem.tags ? mainGem.tags.map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('') : ''}
+                <span class="tag-chip" style="color:var(--mana);">${escapeHtml(t('skills.mana'))} ${manaCost}</span>
+                ${mainGem && mainGem.tags ? mainGem.tags.map((tg) => `<span class="tag-chip">${escapeHtml(tg)}</span>`).join('') : ''}
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
-                <label class="text-muted" style="font-size:11.5px;">Ур.
+                <label class="text-muted" style="font-size:11.5px;">${escapeHtml(t('skills.lv'))}
                   <input type="number" min="1" max="20" value="${lv}" class="gem-mini-input" data-skill-lv="${idx}" />
                 </label>
-                <label class="text-muted" style="font-size:11.5px;">Кач.%
+                <label class="text-muted" style="font-size:11.5px;">${escapeHtml(t('skills.qual'))}%
                   <input type="number" min="0" max="20" value="${qual}" class="gem-mini-input" data-skill-qual="${idx}" />
                 </label>
-                <button type="button" class="btn btn--sm btn--danger-ghost" data-remove-active="${idx}">Удалить</button>
+                <button type="button" class="btn btn--sm btn--danger-ghost" data-remove-active="${idx}">${escapeHtml(t('common.delete'))}</button>
               </div>
             </div>
             <div class="gem-sockets-chain">
@@ -165,7 +168,7 @@
               <div class="gem-socket-wrap">
                 <span class="gem-link-bar"></span>
                 <button type="button" class="gem-node gem-node--empty" data-pick-support="spirit" data-skill-idx="${idx}" data-sup-idx="${i}">
-                  <span>+ Поддержка</span>
+                  <span>${escapeHtml(t('skills.addSupport'))}</span>
                 </button>
               </div>
             `);
@@ -175,9 +178,9 @@
           <div class="skill-link-row">
             <div class="skill-link-row__top">
               <div class="skill-link-row__title">
-                <span class="tag-chip" style="color:var(--spirit);border-color:rgba(226,192,104,0.4);">Постоянная аура / триггер</span>
+                <span class="tag-chip" style="color:var(--spirit);border-color:rgba(226,192,104,0.4);">${escapeHtml(t('skills.auraBadge'))}</span>
               </div>
-              <button type="button" class="btn btn--sm btn--danger-ghost" data-remove-spirit="${idx}">Убрать</button>
+              <button type="button" class="btn btn--sm btn--danger-ghost" data-remove-spirit="${idx}">${escapeHtml(t('skills.remove'))}</button>
             </div>
             <div class="gem-sockets-chain">
               ${renderGemButton(sGem, { isMain: true, dataAttrs: '' })}
@@ -194,22 +197,22 @@
       container.innerHTML = `
         <div class="view-header">
           <div>
-            <h1>Распределение скилов и связки камней</h1>
-            <p>Оригинальные иконки PoE 2, настройка уровня (1–20) и качества (0–20%), проверка требований к атрибутам, расчёт стоимости маны и резервации Духа.</p>
+            <h1>${escapeHtml(t('skills.title'))}</h1>
+            <p>${escapeHtml(t('skills.subtitle'))}</p>
           </div>
           <div style="display:flex;gap:8px;">
-            <button type="button" id="btn-add-active-skill" class="btn btn--primary">+ Добавить скил</button>
-            <button type="button" id="btn-add-spirit-gem" class="btn btn--secondary">+ Камень Духа</button>
+            <button type="button" id="btn-add-active-skill" class="btn btn--primary">${escapeHtml(t('skills.addActive'))}</button>
+            <button type="button" id="btn-add-spirit-gem" class="btn btn--secondary">${escapeHtml(t('skills.addSpirit'))}</button>
           </div>
         </div>
 
         <div class="spirit-banner">
           <div>
-            <div style="font-size:12px;color:var(--gold-etched);font-weight:600;">Резервация Духа (Spirit)</div>
+            <div style="font-size:12px;color:var(--gold-etched);font-weight:600;">${escapeHtml(t('skills.spiritTitle'))}</div>
             <strong class="tabular" style="font-size:18px;color:${spiritOver ? '#ff7c7c' : 'var(--spirit)'};">
-              ${stats.spiritUsed} / ${stats.spiritMax} Духа
+              ${stats.spiritUsed} / ${stats.spiritMax} ${escapeHtml(t('skills.spiritUnit'))}
             </strong>
-            ${spiritOver ? '<div style="font-size:12px;color:#ff8a8a;">Превышен лимит Духа! Доберите Дух на экипировке или самоцветом Against the Darkness.</div>' : ''}
+            ${spiritOver ? `<div style="font-size:12px;color:#ff8a8a;">${escapeHtml(t('skills.spiritOver'))}</div>` : ''}
           </div>
           <div class="spirit-banner__meter">
             <div class="meter-track" style="height:10px;">
@@ -218,16 +221,16 @@
           </div>
         </div>
 
-        <h2 style="font-size:17px;margin-bottom:10px;">Активные умения и 5-линк связки</h2>
-        <div class="skills-list">${activeHtml || '<p class="text-muted">Нет активных умений.</p>'}</div>
+        <h2 style="font-size:17px;margin-bottom:10px;">${escapeHtml(t('skills.activeSection'))}</h2>
+        <div class="skills-list">${activeHtml || `<p class="text-muted">${escapeHtml(t('skills.activeEmpty'))}</p>`}</div>
 
-        <h2 style="font-size:17px;margin-bottom:10px;">Постоянные эффекты и ауры Духа (Spirit Gems)</h2>
-        <div class="skills-list">${spiritHtml || '<p class="text-muted">Нет камней Духа.</p>'}</div>
+        <h2 style="font-size:17px;margin-bottom:10px;">${escapeHtml(t('skills.spiritSection'))}</h2>
+        <div class="skills-list">${spiritHtml || `<p class="text-muted">${escapeHtml(t('skills.spiritEmpty'))}</p>`}</div>
 
-        <h2 style="font-size:17px;margin-bottom:10px;">Боевые схемы и порядок нажатия умений</h2>
+        <h2 style="font-size:17px;margin-bottom:10px;">${escapeHtml(t('skills.rotationSection'))}</h2>
         <div class="rotation-grid">
           <div class="rotation-card">
-            <h3 style="font-size:15px;color:var(--gold-bright);">Зачистка карт (Clear)</h3>
+            <h3 style="font-size:15px;color:var(--gold-bright);">${escapeHtml(t('skills.rotClear'))}</h3>
             <div class="rotation-flow">
               ${rotClear.map((r) => `
                 <div class="rotation-step">
@@ -242,7 +245,7 @@
           </div>
 
           <div class="rotation-card">
-            <h3 style="font-size:15px;color:#f08a8a;">Бой с боссом (Single Target)</h3>
+            <h3 style="font-size:15px;color:#f08a8a;">${escapeHtml(t('skills.rotBoss'))}</h3>
             <div class="rotation-flow">
               ${rotBoss.map((r) => `
                 <div class="rotation-step" style="border-left-color:var(--crimson-bright);">
@@ -309,23 +312,25 @@
     },
 
     openGemPicker(category, skillIdx, supMeta) {
+      const i18n = window.POE2.I18n;
+      const t = (k, v) => (i18n ? i18n.t(k, v) : k);
       const store = window.POE2.Store;
       const list = window.POE2.GEMS[category] || [];
       const titles = {
-        active: 'Выбор активного умения',
-        spirit: 'Выбор камня Духа (Spirit Gem)',
-        support: 'Выбор камня поддержки'
+        active: t('skills.picker.active'),
+        spirit: t('skills.picker.spirit'),
+        support: t('skills.picker.support')
       };
 
       const bodyHtml = `
         <div style="display:flex;gap:8px;align-items:center;">
-          <input id="gem-picker-search" type="search" class="text-input" placeholder="Поиск по названию на русском или английском..." />
-          ${category === 'support' && supMeta ? `<button type="button" id="btn-clear-socket" class="btn btn--danger-ghost">Очистить гнездо</button>` : ''}
+          <input id="gem-picker-search" type="search" class="text-input" placeholder="${escapeHtml(t('skills.picker.search'))}" />
+          ${category === 'support' && supMeta ? `<button type="button" id="btn-clear-socket" class="btn btn--danger-ghost">${escapeHtml(t('skills.picker.clear'))}</button>` : ''}
         </div>
         <div id="gem-picker-grid" class="gem-picker-grid"></div>
       `;
 
-      window.POE2.openModal(titles[category] || 'Выбор камня', bodyHtml, (modalBody) => {
+      window.POE2.openModal(titles[category] || t('skills.picker.active'), bodyHtml, (modalBody) => {
         const grid = modalBody.querySelector('#gem-picker-grid');
         const search = modalBody.querySelector('#gem-picker-search');
 

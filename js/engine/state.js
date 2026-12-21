@@ -53,7 +53,9 @@
     const asc = getAscendancyById(cls, firstBuild.ascendancyId);
     return {
       activeTab: 'classes',
-      lang: 'ru',
+      lang: (window.POE2.I18n && window.POE2.I18n.getStoredLang)
+        ? window.POE2.I18n.getStoredLang()
+        : (typeof localStorage !== 'undefined' && localStorage.getItem('poe2_forge_lang_v1') === 'en' ? 'en' : 'ru'),
       selectedClassFilter: 'all',
       selectedTagFilter: 'all',
       mode: 'curated', // 'curated' | 'custom'
@@ -234,6 +236,13 @@
 
     toggleLang() {
       state.lang = state.lang === 'ru' ? 'en' : 'ru';
+      if (window.POE2.I18n && window.POE2.I18n.setStoredLang) {
+        window.POE2.I18n.setStoredLang(state.lang);
+      } else {
+        try {
+          if (typeof localStorage !== 'undefined') localStorage.setItem('poe2_forge_lang_v1', state.lang);
+        } catch (_) {}
+      }
       notify('langChanged');
     },
 

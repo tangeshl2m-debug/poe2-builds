@@ -118,52 +118,52 @@
         <div class="auth-modal">
           <div class="auth-mode-banner">
             <div>
-              <strong>Режим: ${escapeHtml(modeLabel)}</strong>
+              <strong>${isEnMode() ? 'Mode:' : 'Режим:'} ${escapeHtml(modeLabel)}</strong>
               <p class="muted-note">${escapeHtml(modeHint)}</p>
             </div>
-            <button type="button" class="btn btn--ghost btn--sm" id="auth-open-supa-cfg">Настроить Supabase</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="auth-open-supa-cfg">${escapeHtml(tr('community.setupSupa'))}</button>
           </div>
 
           <div class="auth-tabs" role="tablist">
-            <button type="button" class="auth-tab ${activeAuthTab === 'signin' ? 'is-active' : ''}" data-auth-tab="signin">Вход по Email</button>
-            <button type="button" class="auth-tab ${activeAuthTab === 'signup' ? 'is-active' : ''}" data-auth-tab="signup">Регистрация</button>
-            <button type="button" class="auth-tab ${activeAuthTab === 'reset' ? 'is-active' : ''}" data-auth-tab="reset">Сброс пароля</button>
+            <button type="button" class="auth-tab ${activeAuthTab === 'signin' ? 'is-active' : ''}" data-auth-tab="signin">${escapeHtml(tr('community.authTabIn'))}</button>
+            <button type="button" class="auth-tab ${activeAuthTab === 'signup' ? 'is-active' : ''}" data-auth-tab="signup">${escapeHtml(tr('community.authTabUp'))}</button>
+            <button type="button" class="auth-tab ${activeAuthTab === 'reset' ? 'is-active' : ''}" data-auth-tab="reset">${escapeHtml(tr('community.authTabReset'))}</button>
           </div>
 
           <div id="auth-feedback" class="auth-feedback" hidden></div>
 
           <form id="auth-form" class="auth-form" novalidate>
             <div class="form-field">
-              <label for="auth-email">Электронная почта (Email)</label>
+              <label for="auth-email">${escapeHtml(tr('community.emailLabel'))}</label>
               <input id="auth-email" type="email" class="input-field" placeholder="exile@example.com" autocomplete="email" required />
             </div>
 
             ${activeAuthTab === 'signup' ? `
               <div class="form-field">
-                <label for="auth-nickname">Никнейм автора</label>
-                <input id="auth-nickname" type="text" class="input-field" placeholder="Например: DeadeyePro" maxlength="40" required />
+                <label for="auth-nickname">${escapeHtml(tr('community.nickLabel'))}</label>
+                <input id="auth-nickname" type="text" class="input-field" placeholder="DeadeyePro" maxlength="40" required />
               </div>
             ` : ''}
 
             ${activeAuthTab !== 'reset' ? `
               <div class="form-field">
-                <label for="auth-password">Пароль ${activeAuthTab === 'signup' ? '(минимум 6 символов)' : ''}</label>
+                <label for="auth-password">${escapeHtml(tr('community.passLabel'))} ${activeAuthTab === 'signup' ? escapeHtml(tr('community.passHint')) : ''}</label>
                 <input id="auth-password" type="password" class="input-field" placeholder="••••••" autocomplete="${activeAuthTab === 'signup' ? 'new-password' : 'current-password'}" required />
               </div>
             ` : ''}
 
             ${activeAuthTab === 'signup' ? `
               <div class="form-field">
-                <label for="auth-password-confirm">Повторите пароль</label>
+                <label for="auth-password-confirm">${escapeHtml(tr('community.passConfirm'))}</label>
                 <input id="auth-password-confirm" type="password" class="input-field" placeholder="••••••" autocomplete="new-password" required />
               </div>
             ` : ''}
 
             <div class="auth-form__actions">
               <button type="submit" class="btn btn--primary" id="auth-submit-btn">
-                ${activeAuthTab === 'signin' ? 'Войти' : activeAuthTab === 'signup' ? 'Зарегистрироваться' : 'Отправить письмо'}
+                ${escapeHtml(activeAuthTab === 'signin' ? tr('community.submitIn') : activeAuthTab === 'signup' ? tr('community.submitUp') : tr('community.submitReset'))}
               </button>
-              <button type="button" class="btn btn--ghost" id="auth-cancel-btn">Отмена</button>
+              <button type="button" class="btn btn--ghost" id="auth-cancel-btn">${escapeHtml(tr('common.cancel'))}</button>
             </div>
           </form>
         </div>
@@ -313,6 +313,14 @@
     });
   }
 
+  function tr(key, vars) {
+    return window.POE2.I18n ? window.POE2.I18n.t(key, vars) : key;
+  }
+
+  function isEnMode() {
+    return window.POE2.Store && window.POE2.Store.getState && window.POE2.Store.getState().lang === 'en';
+  }
+
   function renderTopBar(user, mode) {
     const isCloud = mode === 'supabase';
     return `
@@ -324,24 +332,24 @@
               <div class="community-account__name">${escapeHtml(user.displayName)}</div>
               <div class="community-account__email">${escapeHtml(user.email)}</div>
             </div>
-            <button type="button" class="btn btn--ghost btn--sm" id="cb-btn-signout">Выйти</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="cb-btn-signout">${escapeHtml(tr('community.signOut'))}</button>
           ` : `
             <div class="community-account__info">
-              <div class="community-account__name">Гостевой режим</div>
-              <div class="community-account__email">Войдите или зарегистрируйтесь по почте, чтобы публиковать билды и ставить лайки</div>
+              <div class="community-account__name">${escapeHtml(tr('community.guest'))}</div>
+              <div class="community-account__email">${escapeHtml(tr('community.guestDesc'))}</div>
             </div>
-            <button type="button" class="btn btn--primary btn--sm" id="cb-btn-signin">Войти по Email</button>
-            <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-signup">Регистрация</button>
+            <button type="button" class="btn btn--primary btn--sm" id="cb-btn-signin">${escapeHtml(tr('community.signInEmail'))}</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-signup">${escapeHtml(tr('community.register'))}</button>
           `}
         </div>
 
         <div class="community-backend">
-          <span class="backend-pill ${isCloud ? 'is-cloud' : 'is-local'}" title="${isCloud ? 'Облачная база Supabase активна' : 'Локальное хранилище браузера'}">
+          <span class="backend-pill ${isCloud ? 'is-cloud' : 'is-local'}" title="${isCloud ? 'Supabase Cloud' : 'LocalStorage'}">
             <span class="backend-dot"></span>
-            ${isCloud ? 'Supabase Cloud' : 'Локальный режим'}
+            ${escapeHtml(isCloud ? tr('community.modeCloud') : tr('community.modeLocal'))}
           </span>
-          <button type="button" class="btn btn--ghost btn--sm" id="cb-btn-supa-cfg">Настроить Supabase</button>
-          <button type="button" class="btn btn--ghost btn--sm" id="cb-btn-refresh">Обновить</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="cb-btn-supa-cfg">${escapeHtml(tr('community.setupSupa'))}</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="cb-btn-refresh">${escapeHtml(tr('common.refresh'))}</button>
         </div>
       </div>
     `;
@@ -374,45 +382,48 @@
   }
 
   function renderStudioBasicTab(state, cls, classes, activeTags) {
+    const en = isEnMode();
+    const i18n = window.POE2.I18n;
     return `
       <div class="form-row">
         <div class="form-field form-field--grow">
-          <label for="cb-title">Название билда</label>
-          <input id="cb-title" type="text" class="input-field" maxlength="120" value="${escapeHtml(state.title)}" placeholder="Например: Грозовой Охотник через Молнию" />
+          <label for="cb-title">${escapeHtml(tr('community.titleLabel'))}</label>
+          <input id="cb-title" type="text" class="input-field" maxlength="120" value="${escapeHtml(state.title)}" placeholder="${en ? 'e.g. Lightning Arrow Deadeye' : 'Например: Грозовой Охотник через Молнию'}" />
         </div>
         <div class="form-field form-field--grow">
-          <label for="cb-subtitle">Короткий подзаголовок / ключевой скил</label>
-          <input id="cb-subtitle" type="text" class="input-field" maxlength="180" value="${escapeHtml(state.subtitle || '')}" placeholder="Например: Lightning Arrow · Быстрая зачистка карт" />
+          <label for="cb-subtitle">${escapeHtml(tr('community.subtitleLabel'))}</label>
+          <input id="cb-subtitle" type="text" class="input-field" maxlength="180" value="${escapeHtml(state.subtitle || '')}" placeholder="${en ? 'e.g. Fast map clear' : 'Например: Lightning Arrow · Быстрая зачистка карт'}" />
         </div>
       </div>
 
       <div class="form-row">
         <div class="form-field">
-          <label for="cb-class">Класс</label>
+          <label for="cb-class">${escapeHtml(tr('community.classLabel'))}</label>
           <select id="cb-class" class="input-field">
-            ${classes.map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === state.classId ? 'selected' : ''}>${escapeHtml(c.nameRu)} (${escapeHtml(c.nameEn)})</option>`).join('')}
+            ${classes.map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === state.classId ? 'selected' : ''}>${escapeHtml(en ? `${c.nameEn} (${c.nameRu})` : `${c.nameRu} (${c.nameEn})`)}</option>`).join('')}
           </select>
         </div>
         <div class="form-field">
-          <label for="cb-asc">Восхождение</label>
+          <label for="cb-asc">${escapeHtml(tr('community.ascLabel'))}</label>
           <select id="cb-asc" class="input-field">
-            ${(cls.ascendancies || []).map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === state.ascendancyId ? 'selected' : ''}>${escapeHtml(a.nameRu)}</option>`).join('')}
+            ${(cls.ascendancies || []).map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === state.ascendancyId ? 'selected' : ''}>${escapeHtml(en ? a.nameEn : a.nameRu)}</option>`).join('')}
           </select>
         </div>
       </div>
 
       <div class="form-field">
-        <label>Теги сборки (до 6)</label>
+        <label>${escapeHtml(tr('community.tagsLabel'))}</label>
         <div class="tag-toggle-list" id="cb-tags-list">
           ${AVAILABLE_TAGS.map((tag) => {
             const active = activeTags.includes(tag);
-            return `<button type="button" class="tag-toggle-chip ${active ? 'is-selected' : ''}" data-studio-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
+            const label = i18n ? i18n.tagLabel(tag) : tag;
+            return `<button type="button" class="tag-toggle-chip ${active ? 'is-selected' : ''}" data-studio-tag="${escapeHtml(tag)}">${escapeHtml(label)}</button>`;
           }).join('')}
         </div>
       </div>
 
       <div class="form-field">
-        <label for="cb-description">Краткое описание билда</label>
+        <label for="cb-description">${escapeHtml(tr('community.descLabel'))}</label>
         <textarea id="cb-description" class="input-field" rows="3" maxlength="4000" placeholder="Главная идея сборки, стиль игры и ключевые особенности...">${escapeHtml(state.description || '')}</textarea>
       </div>
     `;
@@ -592,30 +603,30 @@
       <div class="studio-guide-editor">
         <div class="form-row">
           <div class="form-field">
-            <label for="cb-rot-clear">Ротация: зачистка карт (по шагу на строку: <code>Скил: описание</code>)</label>
-            <textarea id="cb-rot-clear" class="input-field" rows="4" placeholder="Lightning Arrow: выпускаем по пачке мобов&#10;Herald of Ice: взрывает замороженных врагов">${escapeHtml(rotClearText)}</textarea>
+            <label for="cb-rot-clear">${escapeHtml(tr('community.rotClearLabel'))}</label>
+            <textarea id="cb-rot-clear" class="input-field" rows="4" placeholder="Lightning Arrow: ...">${escapeHtml(rotClearText)}</textarea>
           </div>
           <div class="form-field">
-            <label for="cb-rot-boss">Ротация: бой с боссом (по шагу на строку: <code>Скил: описание</code>)</label>
-            <textarea id="cb-rot-boss" class="input-field" rows="4" placeholder="Lightning Rod: ставим 3 стержня под босса&#10;Stormcaller Arrow: активируем детонацию">${escapeHtml(rotBossText)}</textarea>
+            <label for="cb-rot-boss">${escapeHtml(tr('community.rotBossLabel'))}</label>
+            <textarea id="cb-rot-boss" class="input-field" rows="4" placeholder="Lightning Rod: ...">${escapeHtml(rotBossText)}</textarea>
           </div>
         </div>
         <div class="form-row">
           <div class="form-field">
-            <label for="cb-pros">Сильные стороны (по пункту на строку)</label>
-            <textarea id="cb-pros" class="input-field" rows="3" placeholder="Быстрая зачистка карт&#10;Дешёвый старт в актах">${escapeHtml(prosText)}</textarea>
+            <label for="cb-pros">${escapeHtml(tr('community.prosLabel'))}</label>
+            <textarea id="cb-pros" class="input-field" rows="3">${escapeHtml(prosText)}</textarea>
           </div>
           <div class="form-field">
-            <label for="cb-cons">Слабые стороны и нюансы (по пункту на строку)</label>
-            <textarea id="cb-cons" class="input-field" rows="3" placeholder="Нужен хороший резист к хаосу">${escapeHtml(consText)}</textarea>
+            <label for="cb-cons">${escapeHtml(tr('community.consLabel'))}</label>
+            <textarea id="cb-cons" class="input-field" rows="3">${escapeHtml(consText)}</textarea>
           </div>
         </div>
         <div class="form-field">
-          <label for="cb-leveling">Гайд по прокачке и советы по эндгейму</label>
-          <textarea id="cb-leveling" class="input-field" rows="4" placeholder="Как прокачиваться с 1 по 65+ уровень, какие вещи менять в первую очередь, на что обратить внимание на картах...">${escapeHtml(state.levelingNotes || '')}</textarea>
+          <label for="cb-leveling">${escapeHtml(tr('community.levelingLabel'))}</label>
+          <textarea id="cb-leveling" class="input-field" rows="4">${escapeHtml(state.levelingNotes || '')}</textarea>
         </div>
         <div>
-          <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-apply-guide">Применить гайд к билду</button>
+          <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-apply-guide">${escapeHtml(tr('community.applyGuide'))}</button>
         </div>
       </div>
     `;
@@ -638,7 +649,7 @@
     const skillPills = activeSkills.slice(0, 4).map((slot) => {
       const g = gemLookup[slot.gemId];
       if (!g) return '';
-      return `<span class="studio-skill-chip">${escapeHtml(g.nameRu)}</span>`;
+      return `<span class="studio-skill-chip">${escapeHtml(isEnMode() ? (g.nameEn || g.nameRu) : g.nameRu)}</span>`;
     }).join('');
 
     let tabBody = '';
@@ -647,30 +658,31 @@
     else if (tab === 'guide') tabBody = renderStudioGuideTab(state);
     else tabBody = renderStudioBasicTab(state, cls, classes, activeTags);
 
+    const en = isEnMode();
     return `
-      <section class="builder-studio" aria-label="Студия создания своего билда">
+      <section class="builder-studio" aria-label="${escapeHtml(tr('community.studioTitle'))}">
         <div class="builder-studio__header">
           <div>
-            <h2>Конструктор своего билда</h2>
-            <p>Добавляйте скилы и связки, выбирайте любые предметы PoE 2, пишите свой гайд и делитесь ссылкой или публикацией в ленте.</p>
+            <h2>${escapeHtml(tr('community.studioTitle'))}</h2>
+            <p>${escapeHtml(tr('community.studioSub'))}</p>
           </div>
           <div class="builder-studio__quick">
-            <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-new-blank">✦ Новый билд с нуля</button>
-            ${isEditingExisting ? `<button type="button" class="btn btn--ghost btn--sm" id="cb-btn-detach-edit">Сохранить как новый</button>` : ''}
+            <button type="button" class="btn btn--secondary btn--sm" id="cb-btn-new-blank">${escapeHtml(tr('community.newBlank'))}</button>
+            ${isEditingExisting ? `<button type="button" class="btn btn--ghost btn--sm" id="cb-btn-detach-edit">${escapeHtml(tr('community.saveAsNew'))}</button>` : ''}
           </div>
         </div>
 
         ${isEditingExisting ? `
           <div class="studio-edit-notice">
-            <span>Редактируется публикация сообщества (ID: <code>${escapeHtml(state.editingCommunityId.slice(0, 14))}…</code>). Изменения обновят карточку после нажатия «Сохранить изменения».</span>
+            <span>${en ? 'Editing community build' : 'Редактируется публикация сообщества'} (ID: <code>${escapeHtml(state.editingCommunityId.slice(0, 14))}…</code>).</span>
           </div>
         ` : ''}
 
         <div class="studio-subtabs" role="tablist">
-          <button type="button" class="filter-pill ${tab === 'basic' ? 'is-active' : ''}" data-studio-tab="basic">Основное</button>
-          <button type="button" class="filter-pill ${tab === 'skills' ? 'is-active' : ''}" data-studio-tab="skills">Скилы и связки (${activeSkills.length}${spiritGems.length ? `+${spiritGems.length}` : ''})</button>
-          <button type="button" class="filter-pill ${tab === 'gear' ? 'is-active' : ''}" data-studio-tab="gear">Снаряжение (все предметы PoE 2)${customGearCount ? ` · ${customGearCount}` : ''}</button>
-          <button type="button" class="filter-pill ${tab === 'guide' ? 'is-active' : ''}" data-studio-tab="guide">Гайд и ротация</button>
+          <button type="button" class="filter-pill ${tab === 'basic' ? 'is-active' : ''}" data-studio-tab="basic">${escapeHtml(tr('community.tab.basic'))}</button>
+          <button type="button" class="filter-pill ${tab === 'skills' ? 'is-active' : ''}" data-studio-tab="skills">${escapeHtml(tr('community.tab.skills'))} (${activeSkills.length}${spiritGems.length ? `+${spiritGems.length}` : ''})</button>
+          <button type="button" class="filter-pill ${tab === 'gear' ? 'is-active' : ''}" data-studio-tab="gear">${escapeHtml(tr('community.tab.gear'))}${customGearCount ? ` · ${customGearCount}` : ''}</button>
+          <button type="button" class="filter-pill ${tab === 'guide' ? 'is-active' : ''}" data-studio-tab="guide">${escapeHtml(tr('community.tab.guide'))}</button>
         </div>
 
         <div class="builder-studio__grid">
@@ -679,20 +691,20 @@
 
             <label class="checkbox-row">
               <input id="cb-public" type="checkbox" ${viewState.studioIsPublic ? 'checked' : ''} />
-              <span>Опубликовать открыто в ленте сообщества (иначе — личный черновик)</span>
+              <span>${escapeHtml(tr('community.publicCheck'))}</span>
             </label>
 
             <div class="studio-actions">
               <button type="button" class="btn btn--primary" id="cb-btn-publish">
-                ${isEditingExisting ? 'Сохранить изменения' : (user ? 'Опубликовать билд' : 'Войти и опубликовать')}
+                ${escapeHtml(isEditingExisting ? tr('community.saveChanges') : (user ? tr('community.publish') : tr('community.loginAndPublish')))}
               </button>
-              <button type="button" class="btn btn--secondary" id="cb-btn-copy-share">Скопировать ссылку (#build=)</button>
-              <button type="button" class="btn btn--ghost" id="cb-btn-save-local">Сохранить в браузере</button>
+              <button type="button" class="btn btn--secondary" id="cb-btn-copy-share">${escapeHtml(tr('community.copyShare'))}</button>
+              <button type="button" class="btn btn--ghost" id="cb-btn-save-local">${escapeHtml(tr('community.saveBrowser'))}</button>
             </div>
 
             ${viewState.lastShareUrl ? `
               <div class="share-url-preview">
-                <label for="cb-last-share-url">Готовая ссылка для обмена с другими игроками:</label>
+                <label for="cb-last-share-url">${escapeHtml(tr('community.sharePreview'))}</label>
                 <input id="cb-last-share-url" type="text" class="input-field" readonly value="${escapeHtml(viewState.lastShareUrl)}" />
               </div>
             ` : ''}
@@ -702,18 +714,18 @@
             <div class="studio-class-card">
               <span class="class-crest" aria-hidden="true">${cls.iconSvg || ''}</span>
               <div>
-                <div class="studio-class-card__title">${escapeHtml(cls.nameRu)}</div>
-                <div class="studio-class-card__asc">${escapeHtml(asc.nameRu)}</div>
+                <div class="studio-class-card__title">${escapeHtml(en ? cls.nameEn : cls.nameRu)}</div>
+                <div class="studio-class-card__asc">${escapeHtml(en ? asc.nameEn : asc.nameRu)}</div>
               </div>
             </div>
 
             <div class="studio-stats-grid">
               <div class="studio-stat">
-                <span>Узлов древа</span>
+                <span>${escapeHtml(tr('community.statNodes'))}</span>
                 <strong>${state.allocatedNodes.length}</strong>
               </div>
               <div class="studio-stat">
-                <span>Активных умений</span>
+                <span>${escapeHtml(tr('community.statSkills'))}</span>
                 <strong>${activeSkills.length}</strong>
               </div>
               <div class="studio-stat">
@@ -721,17 +733,17 @@
                 <strong>${formatNumber(stats.ehp)}</strong>
               </div>
               <div class="studio-stat">
-                <span>Расч. DPS</span>
+                <span>${escapeHtml(tr('community.statDps'))}</span>
                 <strong>${formatNumber(stats.dps)}</strong>
               </div>
             </div>
 
-            ${skillPills ? `<div class="studio-skills-preview">${skillPills}</div>` : `<p class="muted-note">Пока нет выбранных активных камней — добавьте их на вкладке «Скилы и связки».</p>`}
+            ${skillPills ? `<div class="studio-skills-preview">${skillPills}</div>` : `<p class="muted-note">${isEnMode() ? 'No active gems selected yet — add them in Skills & Links.' : 'Пока нет выбранных активных камней — добавьте их на вкладке «Скилы и связки».'}</p>`}
 
             <div class="studio-jump-links">
-              <button type="button" class="btn btn--ghost btn--sm" data-jump-tab="tree">Древо пассивок →</button>
-              <button type="button" class="btn btn--ghost btn--sm" data-jump-tab="skills">Скилы и связки →</button>
-              <button type="button" class="btn btn--ghost btn--sm" data-jump-tab="guide">Снаряжение и гайд →</button>
+              <button type="button" class="btn btn--ghost btn--sm" data-jump-tab="tree">${escapeHtml(tr('community.jumpTree'))}</button>
+              <button type="button" class="btn btn--ghost btn--sm" data-jump-tab="skills">${escapeHtml(tr('community.jumpSkills'))}</button>
+              <button type="button" class="btn btn--ghost btn--sm" data-jump-tab="guide">${escapeHtml(tr('community.jumpGuide'))}</button>
             </div>
           </aside>
         </div>
@@ -856,11 +868,11 @@
       if (viewState.error) {
         listHtml = `<div class="empty-state">${escapeHtml(viewState.error)}</div>`;
       } else if (viewState.loading && !viewState.loadedOnce) {
-        listHtml = `<div class="empty-state">Загрузка ленты билдов…</div>`;
+        listHtml = `<div class="empty-state">${isEnMode() ? 'Loading community builds…' : 'Загрузка ленты билдов…'}</div>`;
       } else if (viewState.feedScope === 'mine' && !user) {
-        listHtml = `<div class="empty-state">Войдите по email, чтобы видеть свои опубликованные билды и черновики.</div>`;
+        listHtml = `<div class="empty-state">${isEnMode() ? 'Sign in by email to view your published builds and drafts.' : 'Войдите по email, чтобы видеть свои опубликованные билды и черновики.'}</div>`;
       } else if (!filtered.length) {
-        listHtml = `<div class="empty-state">Здесь пока нет подходящих билдов. Создайте свой в конструкторе выше и нажмите «Опубликовать билд»!</div>`;
+        listHtml = `<div class="empty-state">${isEnMode() ? 'No builds here yet. Create yours in the studio above and click Publish Build!' : 'Здесь пока нет подходящих билдов. Создайте свой в конструкторе выше и нажмите «Опубликовать билд»!'}</div>`;
       } else {
         listHtml = `<div class="builds-grid">${filtered.map((b) => renderCommunityCard(b, user)).join('')}</div>`;
       }
@@ -870,20 +882,20 @@
       <section class="community-feed" aria-label="Лента пользовательских билдов">
         <div class="community-feed__toolbar">
           <div class="feed-scope-tabs" role="tablist">
-            <button type="button" class="filter-pill ${viewState.feedScope === 'all' ? 'is-active' : ''}" data-feed-scope="all">Сообщество (${viewState.builds.filter((b) => b.isPublic).length})</button>
-            <button type="button" class="filter-pill ${viewState.feedScope === 'mine' ? 'is-active' : ''}" data-feed-scope="mine">Мои публикации (${user ? viewState.builds.filter((b) => b.authorId === user.id).length : 0})</button>
-            <button type="button" class="filter-pill ${viewState.feedScope === 'saved' ? 'is-active' : ''}" data-feed-scope="saved">Сохранённые локально (${(state.savedBuilds || []).length})</button>
+            <button type="button" class="filter-pill ${viewState.feedScope === 'all' ? 'is-active' : ''}" data-feed-scope="all">${escapeHtml(tr('community.scope.all', { n: viewState.builds.filter((b) => b.isPublic).length }))}</button>
+            <button type="button" class="filter-pill ${viewState.feedScope === 'mine' ? 'is-active' : ''}" data-feed-scope="mine">${escapeHtml(tr('community.scope.mine', { n: user ? viewState.builds.filter((b) => b.authorId === user.id).length : 0 }))}</button>
+            <button type="button" class="filter-pill ${viewState.feedScope === 'saved' ? 'is-active' : ''}" data-feed-scope="saved">${escapeHtml(tr('community.scope.saved', { n: (state.savedBuilds || []).length }))}</button>
           </div>
 
           <div class="feed-filters">
-            <input id="community-search" type="search" class="input-field input-field--sm" value="${escapeHtml(viewState.searchQuery)}" placeholder="Поиск по названию или автору…" />
+            <input id="community-search" type="search" class="input-field input-field--sm" value="${escapeHtml(viewState.searchQuery)}" placeholder="${escapeHtml(tr('community.searchPh'))}" />
             <select id="community-class-filter" class="input-field input-field--sm">
-              <option value="all" ${viewState.classFilter === 'all' ? 'selected' : ''}>Все классы</option>
-              ${classes.map((c) => `<option value="${escapeHtml(c.id)}" ${viewState.classFilter === c.id ? 'selected' : ''}>${escapeHtml(c.nameRu)}</option>`).join('')}
+              <option value="all" ${viewState.classFilter === 'all' ? 'selected' : ''}>${escapeHtml(tr('common.allClasses'))}</option>
+              ${classes.map((c) => `<option value="${escapeHtml(c.id)}" ${viewState.classFilter === c.id ? 'selected' : ''}>${escapeHtml(isEnMode() ? c.nameEn : c.nameRu)}</option>`).join('')}
             </select>
             <select id="community-sort" class="input-field input-field--sm">
-              <option value="newest" ${viewState.sortBy === 'newest' ? 'selected' : ''}>Сначала новые</option>
-              <option value="likes" ${viewState.sortBy === 'likes' ? 'selected' : ''}>По популярности (♥)</option>
+              <option value="newest" ${viewState.sortBy === 'newest' ? 'selected' : ''}>${escapeHtml(tr('community.sortNewest'))}</option>
+              <option value="likes" ${viewState.sortBy === 'likes' ? 'selected' : ''}>${escapeHtml(tr('community.sortLikes'))}</option>
             </select>
           </div>
         </div>

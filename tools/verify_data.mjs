@@ -20,6 +20,7 @@ const DATA_FILES = [
   'js/config/supabaseConfig.js',
   'js/engine/shareCodec.js',
   'js/engine/communityService.js',
+  'js/engine/i18n.js',
   'js/engine/state.js',
 ];
 
@@ -305,6 +306,20 @@ if (!CommunityService || typeof CommunityService.getMode !== 'function') {
     errors.push('CommunityService.signUp local fallback failed');
   }
   Store.startBlankCustomBuild('ranger', 'deadeye', 'Test Blank Ranger', 'community');
+
+  // Verify I18n module preserves getNodeText and switches RU <-> EN
+  const I18n = sandbox.window.POE2.I18n;
+  if (!I18n || typeof I18n.t !== 'function' || typeof I18n.getNodeText !== 'function') {
+    errors.push('I18n missing t() or lost treeI18n getNodeText()');
+  } else {
+    const ruTab = I18n.t('tab.classes');
+    Store.toggleLang();
+    const enTab = I18n.t('tab.classes');
+    if (ruTab === enTab || storageMap.get('poe2_forge_lang_v1') !== 'en') {
+      errors.push(`I18n toggle failed: ru="${ruTab}", en="${enTab}", stored="${storageMap.get('poe2_forge_lang_v1')}"`);
+    }
+    Store.toggleLang();
+  }
   const blankSt = Store.getState();
   if (
     blankSt.allocatedNodes.length !== 1 ||

@@ -78,23 +78,26 @@
     if (!slotData) return '';
     const item = slotData.item;
     const rarity = getSlotRarity(slotData);
+    const i18n = window.POE2.I18n;
+    const tr = (k, v) => (i18n ? i18n.t(k, v) : k);
+    const isEn = lang === 'en';
     const shortLabels = {
-      weapon: 'Оружие',
-      offhand: slotData.isTwoHandGhost ? '2H занято' : '2-я рука',
-      helmet: 'Шлем',
-      body: 'Доспех',
-      gloves: 'Перчатки',
-      boots: 'Сапоги',
-      belt: 'Пояс',
-      amulet: 'Амулет',
-      ring1: 'Кольцо',
-      ring2: 'Кольцо',
-      ring3: slotData.isLocked ? 'Восх.' : 'Кольцо III',
-      lifeFlask: 'Фл. жизни',
-      manaFlask: 'Фл. маны',
-      charm1: 'Оберег I',
-      charm2: slotData.isLocked ? (slotData.lockBadgeRu || 'Т10') : 'Оберег II',
-      charm3: slotData.isLocked ? (slotData.lockBadgeRu || 'Т15+') : 'Оберег III',
+      weapon: tr('gear.slot.weapon'),
+      offhand: slotData.isTwoHandGhost ? tr('gear.slot.offhand2h') : tr('gear.slot.offhand'),
+      helmet: tr('gear.slot.helmet'),
+      body: tr('gear.slot.body'),
+      gloves: tr('gear.slot.gloves'),
+      boots: tr('gear.slot.boots'),
+      belt: tr('gear.slot.belt'),
+      amulet: tr('gear.slot.amulet'),
+      ring1: tr('gear.slot.ring1'),
+      ring2: tr('gear.slot.ring2'),
+      ring3: slotData.isLocked ? (isEn ? 'Asc.' : 'Восх.') : tr('gear.slot.ring3'),
+      lifeFlask: tr('gear.slot.lifeFlask'),
+      manaFlask: tr('gear.slot.manaFlask'),
+      charm1: tr('gear.slot.charm1'),
+      charm2: slotData.isLocked ? (slotData.lockBadgeRu || 'T10') : tr('gear.slot.charm2'),
+      charm3: slotData.isLocked ? (slotData.lockBadgeRu || 'T15+') : tr('gear.slot.charm3'),
     };
 
     const titleTip = slotData.isLocked
@@ -135,14 +138,15 @@
     const prog = slotData.stageProgression;
     if (!prog) return '';
     const activeKey = (slotData.tierMeta && slotData.tierMeta.key) || 'endgame';
+    const isEn = lang === 'en';
     const stages = [
-      { key: 'budget', label: 'Бюджет' },
-      { key: 'mid', label: 'Средний' },
-      { key: 'endgame', label: 'Топ' },
+      { key: 'budget', label: isEn ? 'Budget' : 'Бюджет' },
+      { key: 'mid', label: isEn ? 'Midgame' : 'Средний' },
+      { key: 'endgame', label: isEn ? 'Top' : 'Топ' },
     ];
     return `
       <div class="poe2-tooltip__sep"></div>
-      <div class="poe2-tooltip__prog-title">Прогрессия слота по этапам</div>
+      <div class="poe2-tooltip__prog-title">${isEn ? 'Slot Progression' : 'Прогрессия слота по этапам'}</div>
       <div class="poe2-tooltip__progression">
         ${stages.map((st) => {
           const entry = prog[st.key];
@@ -210,28 +214,31 @@
     const reqAttr = lang === 'en' ? (item.reqAttrEn || item.reqAttrRu) : item.reqAttrRu;
     const slotLabel = lang === 'en' ? slotData.slotLabelEn : slotData.slotLabelRu;
 
+    const i18nTip = window.POE2.I18n;
+    const tTip = (k, v) => (i18nTip ? i18nTip.t(k, v) : k);
     const statsRows = [];
     if (itemClass) {
       statsRows.push(`<div class="poe2-tooltip__prop poe2-tooltip__prop--class">${escapeHtml(itemClass)}</div>`);
     }
     if (item.slotType !== 'amulet' && item.slotType !== 'ring' && item.slotType !== 'belt' && item.slotType !== 'charm') {
-      statsRows.push(`<div class="poe2-tooltip__prop">Качество: <span class="poe2-val--magic">+${tierMeta.quality}%</span></div>`);
+      statsRows.push(`<div class="poe2-tooltip__prop">${escapeHtml(tTip('gear.quality'))}: <span class="poe2-val--magic">+${tierMeta.quality}%</span></div>`);
     }
     (slotData.scaledStats || []).forEach((st) => {
-      statsRows.push(`<div class="poe2-tooltip__prop">${escapeHtml(st.label)}: <span class="poe2-val--white">${escapeHtml(st.value)}</span></div>`);
+      const sLbl = i18nTip ? i18nTip.translateStatLabel(st.label) : st.label;
+      statsRows.push(`<div class="poe2-tooltip__prop">${escapeHtml(sLbl)}: <span class="poe2-val--white">${escapeHtml(st.value)}</span></div>`);
     });
 
     const reqParts = [];
     if (item.reqLevel) {
       const scaledReq = tierMeta.key === 'budget' ? Math.min(item.reqLevel, 48) : item.reqLevel;
-      reqParts.push(`Уровень <span class="poe2-val--white">${scaledReq}</span>`);
+      reqParts.push(`${escapeHtml(tTip('gear.levelWord'))} <span class="poe2-val--white">${scaledReq}</span>`);
     }
     if (reqAttr && reqAttr !== '—') reqParts.push(`<span class="poe2-val--white">${escapeHtml(reqAttr)}</span>`);
 
     return `
       <div class="poe2-tooltip poe2-tooltip--${rarity}">
         <div class="poe2-tooltip__header poe2-tooltip__header--${rarity}">
-          <div class="poe2-tooltip__slot-tag">${escapeHtml(slotLabel)}${slotData.isTwoHandGhost ? ' · Занято 2H оружием' : ''}</div>
+          <div class="poe2-tooltip__slot-tag">${escapeHtml(slotLabel)}${slotData.isTwoHandGhost ? (lang === 'en' ? ' · 2H Occupied' : ' · Занято 2H оружием') : ''}</div>
           <div class="poe2-tooltip__title">${escapeHtml(primaryTitle)}</div>
           ${showTwoLines ? `<div class="poe2-tooltip__subtitle">${escapeHtml(baseTitle)}</div>` : ''}
         </div>
@@ -243,9 +250,9 @@
               ${renderRuneSockets(item.sockets, true)}
             </div>
             <div class="poe2-tooltip__quick-meta">
-              <div class="poe2-tooltip__tier-chip">${escapeHtml(tierMeta.labelRu)}</div>
-              <div>Уровень предмета: <span class="poe2-val--white">${tierMeta.ilvl}</span></div>
-              ${runeText ? `<div class="poe2-tooltip__rune"><strong>Гнёзда (${item.sockets}):</strong> ${escapeHtml(runeText)}</div>` : ''}
+              <div class="poe2-tooltip__tier-chip">${escapeHtml(lang === 'en' ? tTip('gear.tier.' + (tierMeta.key || 'endgame')) : tierMeta.labelRu)}</div>
+              <div>${escapeHtml(tTip('gear.itemLevel'))}: <span class="poe2-val--white">${tierMeta.ilvl}</span></div>
+              ${runeText ? `<div class="poe2-tooltip__rune"><strong>${escapeHtml(tTip('gear.sockets', { n: item.sockets }))}:</strong> ${escapeHtml(runeText)}</div>` : ''}
             </div>
           </div>
 
@@ -256,7 +263,7 @@
 
           ${reqParts.length ? `
             <div class="poe2-tooltip__sep"></div>
-            <div class="poe2-tooltip__req">Требуется ${reqParts.join(', ')}</div>
+            <div class="poe2-tooltip__req">${escapeHtml(tTip('gear.requires'))} ${reqParts.join(', ')}</div>
           ` : ''}
 
           ${implicitText ? `
@@ -281,11 +288,11 @@
           ${!slotData.isLocked && !slotData.isTwoHandGhost ? `
             <div class="poe2-tooltip__actions">
               <button type="button" class="btn btn--secondary btn--sm" data-open-item-picker="${escapeHtml(slotData.slotKey)}" data-picker-tier="${escapeHtml(tierMeta.key || 'endgame')}">
-                ⇄ Выбрать предмет из всей базы PoE 2
+                ${escapeHtml(tTip('gear.pickFromDb'))}
               </button>
               ${slotData.isCustom ? `
                 <button type="button" class="btn btn--ghost btn--sm" data-reset-slot-item="${escapeHtml(slotData.slotKey)}" data-picker-tier="${escapeHtml(tierMeta.key || 'endgame')}">
-                  По умолчанию
+                  ${escapeHtml(tTip('common.default'))}
                 </button>
               ` : ''}
             </div>
@@ -364,7 +371,23 @@
       const activeTierMeta = equipment.tier || tierMetaMap[activeTierKey] || {};
       const roadmapRows = catalog ? catalog.resolveAllTiersComparison(state, viewState.weaponSet) : [];
 
-      const gearFields = [
+      const i18n = window.POE2.I18n;
+      const t = (k, v) => (i18n ? i18n.t(k, v) : k);
+      const isEn = lang === 'en';
+      const gearFields = isEn ? [
+        { key: 'life', label: 'Life from gear' },
+        { key: 'es', label: 'Energy Shield from gear' },
+        { key: 'mana', label: 'Mana from gear' },
+        { key: 'spirit', label: 'Spirit' },
+        { key: 'armour', label: 'Armour from gear' },
+        { key: 'evasion', label: 'Evasion from gear' },
+        { key: 'weaponDpsPct', label: 'Weapon damage bonus %' },
+        { key: 'blockChance', label: 'Shield block chance %' },
+        { key: 'fireRes', label: 'Fire res (raw %)' },
+        { key: 'coldRes', label: 'Cold res (raw %)' },
+        { key: 'lightRes', label: 'Lightning res (raw %)' },
+        { key: 'chaosRes', label: 'Chaos res (raw %)' }
+      ] : [
         { key: 'life', label: 'Здоровье со шмота' },
         { key: 'es', label: 'Энергощит со шмота' },
         { key: 'mana', label: 'Мана со шмота' },
@@ -419,7 +442,7 @@
         if (!st) return '';
         return `
           <div class="gear-slot-card">
-            <div class="gear-slot-card__slot">${escapeHtml(st.label)} (${Math.max(0, st.nodes.length - 1)} пассивок)</div>
+            <div class="gear-slot-card__slot">${escapeHtml(isEn ? (key === 'acts' ? 'Acts 1–3' : key === 'cruel' ? 'Cruel' : 'Endgame') : st.label)} (${Math.max(0, st.nodes.length - 1)} ${isEn ? 'pts' : 'пассивок'})</div>
             <ul class="gear-slot-card__affixes mt-8">
               ${(st.pointers || []).map((p) => `<li><strong>${escapeHtml(p.title)}:</strong> ${escapeHtml(p.note)}</li>`).join('')}
             </ul>
@@ -430,43 +453,51 @@
       const selSlot = slots[viewState.selectedSlotKey] || slots.weapon;
       const bgStyle = cls.bgFile ? `background-image:url('assets/tree/${escapeHtml(cls.bgFile)}');` : '';
 
+      const enTierLabels = {
+        budget: { title: 'Budget (Starter)', stage: 'Acts 1–3 · Lv. 1–60', meta: 'Rare gear · 1 charm', desc: 'Affordable starter gear for campaign progression and early mapping.' },
+        mid: { title: 'Midgame (T10)', stage: 'Maps T1–T10 · Lv. 65–82', meta: 'Core uniques + T2 rares · 2 charms', desc: 'Balanced upgrade package for atlas progression and resistances.' },
+        endgame: { title: 'Top Endgame (BiS)', stage: 'Maps T15+ & Bosses · Lv. 85+', meta: 'Pinnacle uniques (BiS) + T1 rares · 3 charms', desc: 'Final T15+ and pinnacle boss setup with Breach Rings and max gem levels.' },
+      };
       const tierCardsHtml = ['budget', 'mid', 'endgame'].map((tKey) => {
         const tm = tierMetaMap[tKey];
         if (!tm) return '';
         const isAct = activeTierKey === tKey;
+        const et = isEn ? enTierLabels[tKey] : null;
         return `
           <button type="button" class="poe2-tier-tab poe2-tier-tab--${tKey} ${isAct ? 'is-active' : ''}" data-gear-tier="${tKey}">
             <div class="poe2-tier-tab__head">
-              <span class="poe2-tier-tab__title">${escapeHtml(tm.titleRu)}</span>
-              <span class="poe2-tier-tab__stage">${escapeHtml(tm.stageRu)}</span>
+              <span class="poe2-tier-tab__title">${escapeHtml(et ? et.title : tm.titleRu)}</span>
+              <span class="poe2-tier-tab__stage">${escapeHtml(et ? et.stage : tm.stageRu)}</span>
             </div>
-            <div class="poe2-tier-tab__meta">${escapeHtml(tm.budgetRu)}</div>
+            <div class="poe2-tier-tab__meta">${escapeHtml(et ? et.meta : tm.budgetRu)}</div>
           </button>
         `;
       }).join('');
 
+      const tierDisplayTitle = isEn ? t('gear.tier.' + activeTierKey) : (activeTierMeta.titleRu || '');
+      const tierDescText = isEn ? ((enTierLabels[activeTierKey] && enTierLabels[activeTierKey].desc) || '') : (activeTierMeta.descRu || '');
       container.innerHTML = `
         <div class="view-header">
           <div>
-            <h1>Снаряжение (RU), этапы одевания и EHP</h1>
-            <p>${escapeHtml(cls.nameRu)} · ${escapeHtml(asc.nameRu)} — выберите этап прогрессии («Бюджет», «Средний» или «Топ Эндгейм»), чтобы увидеть, что именно надевать на каждом этапе.</p>
+            <h1>${escapeHtml(t('gear.title'))}</h1>
+            <p>${escapeHtml(t('gear.subtitle', { cls: isEn ? cls.nameEn : cls.nameRu, asc: isEn ? asc.nameEn : asc.nameRu }))}</p>
           </div>
         </div>
 
         <!-- 3-Category Equipment Progression Selector -->
-        <section class="poe2-tier-selector" aria-label="Категории экипировки по этапам игры">
+        <section class="poe2-tier-selector" aria-label="Equipment tiers">
           <div class="poe2-tier-tabs">
             ${tierCardsHtml}
           </div>
           <div class="poe2-tier-banner">
-            <span class="poe2-tier-banner__badge">${escapeHtml(activeTierMeta.titleRu || '')}</span>
-            <span class="poe2-tier-banner__desc">${escapeHtml(activeTierMeta.descRu || '')}</span>
-            ${equipment.tierNoteRu ? `<div class="poe2-tier-banner__note"><strong>Ключевой переход билда:</strong> ${escapeHtml(equipment.tierNoteRu)}</div>` : ''}
+            <span class="poe2-tier-banner__badge">${escapeHtml(tierDisplayTitle)}</span>
+            <span class="poe2-tier-banner__desc">${escapeHtml(tierDescText)}</span>
+            ${equipment.tierNoteRu ? `<div class="poe2-tier-banner__note"><strong>${escapeHtml(t('gear.keyTransition'))}</strong> ${escapeHtml(equipment.tierNoteRu)}</div>` : ''}
           </div>
         </section>
 
         <!-- Authentic PoE 2 Visual Equipment Paper-Doll & Item Inspector -->
-        <section class="poe2-equip-showcase" aria-label="Окно снаряжения Path of Exile 2">
+        <section class="poe2-equip-showcase" aria-label="Path of Exile 2 Equipment">
           <div class="poe2-paperdoll-panel">
             <div class="poe2-paperdoll-panel__bg" style="${bgStyle}"></div>
             <div class="poe2-paperdoll-panel__inner">
@@ -474,13 +505,13 @@
                 <div class="poe2-paperdoll-identity">
                   <span class="poe2-paperdoll-crest">${cls.iconSvg}</span>
                   <div>
-                    <div class="poe2-paperdoll-class">${escapeHtml(cls.nameRu)} · ${escapeHtml(asc.nameRu)}</div>
-                    <div class="poe2-paperdoll-sub">${escapeHtml(activeTierMeta.titleRu || '')} · ур. предм. ${equipment.tier.ilvl} · обереги ${equipment.tier.charmSlots || 3}/3</div>
+                    <div class="poe2-paperdoll-class">${escapeHtml(isEn ? cls.nameEn : cls.nameRu)} · ${escapeHtml(isEn ? asc.nameEn : asc.nameRu)}</div>
+                    <div class="poe2-paperdoll-sub">${escapeHtml(tierDisplayTitle)} · ${escapeHtml(t('gear.ilvl'))} ${equipment.tier.ilvl} · ${escapeHtml(t('gear.charmsLabel'))} ${equipment.tier.charmSlots || 3}/3</div>
                   </div>
                 </div>
-                <div class="poe2-weapon-switch" role="group" aria-label="Набор оружия">
-                  <button type="button" class="poe2-ws-btn ${equipment.weaponSet === 1 ? 'is-active' : ''}" data-weapon-set="1">Набор I</button>
-                  <button type="button" class="poe2-ws-btn ${equipment.weaponSet === 2 ? 'is-active' : ''}" data-weapon-set="2" ${equipment.hasWeaponSet2 ? '' : 'title="Основной набор (нет альтернативного оружия)"'}>Набор II</button>
+                <div class="poe2-weapon-switch" role="group" aria-label="Weapon Set">
+                  <button type="button" class="poe2-ws-btn ${equipment.weaponSet === 1 ? 'is-active' : ''}" data-weapon-set="1">${escapeHtml(t('gear.ws1'))}</button>
+                  <button type="button" class="poe2-ws-btn ${equipment.weaponSet === 2 ? 'is-active' : ''}" data-weapon-set="2">${escapeHtml(t('gear.ws2'))}</button>
                 </div>
               </div>
 
@@ -520,7 +551,7 @@
                     ${renderPaperdollSlot(slots.charm2, viewState.selectedSlotKey === 'charm2', lang, 'charm')}
                     ${renderPaperdollSlot(slots.charm3, viewState.selectedSlotKey === 'charm3', lang, 'charm')}
                   </div>
-                  <div class="poe2-charms-caption">Обереги пояса (${equipment.tier.charmSlots || 3} из 3 активны)</div>
+                  <div class="poe2-charms-caption">${escapeHtml(t('gear.charmsCaption', { n: equipment.tier.charmSlots || 3 }))}</div>
                 </div>
                 ${renderPaperdollSlot(slots.manaFlask, viewState.selectedSlotKey === 'manaFlask', lang, 'flask')}
               </div>
@@ -531,30 +562,30 @@
             <div id="poe2-inspector-body">
               ${renderItemTooltip(selSlot, lang)}
             </div>
-            <div class="poe2-inspector-hint">Наведите или нажмите на любой слот слева, чтобы осмотреть предмет этапа «${escapeHtml(activeTierMeta.titleRu || '')}».</div>
+            <div class="poe2-inspector-hint">${escapeHtml(t('gear.inspectorHint', { tier: tierDisplayTitle }))}</div>
           </div>
         </section>
 
         <!-- 3-Stage Equipment Roadmap Comparison Table -->
-        <section class="poe2-tier-roadmap" aria-label="Сравнение экипировки по этапам">
+        <section class="poe2-tier-roadmap" aria-label="Equipment roadmap">
           <div class="section-heading" style="margin-bottom:12px;">
-            <span>Что надевать на каждом этапе: Бюджет → Средний → Топ Эндгейм</span>
-            <span class="points-counter">Нажмите на ячейку для осмотра</span>
+            <span>${escapeHtml(t('gear.roadmapTitle'))}</span>
+            <span class="points-counter">${escapeHtml(t('gear.roadmapHint'))}</span>
           </div>
           <div class="poe2-roadmap-scroll">
             <table class="poe2-roadmap-table">
               <thead>
                 <tr>
-                  <th>Слот</th>
-                  <th class="${activeTierKey === 'budget' ? 'is-active-col' : ''}">Бюджет (Старт) · Акты 1–3</th>
-                  <th class="${activeTierKey === 'mid' ? 'is-active-col' : ''}">Средний (Т10) · Карты Т1–Т10</th>
-                  <th class="${activeTierKey === 'endgame' ? 'is-active-col' : ''}">Топ Эндгейм (BiS) · Т15+</th>
+                  <th>${escapeHtml(t('gear.col.slot'))}</th>
+                  <th class="${activeTierKey === 'budget' ? 'is-active-col' : ''}">${escapeHtml(t('gear.col.budget'))}</th>
+                  <th class="${activeTierKey === 'mid' ? 'is-active-col' : ''}">${escapeHtml(t('gear.col.mid'))}</th>
+                  <th class="${activeTierKey === 'endgame' ? 'is-active-col' : ''}">${escapeHtml(t('gear.col.endgame'))}</th>
                 </tr>
               </thead>
               <tbody>
                 ${roadmapRows.map((row) => `
                   <tr>
-                    <td class="poe2-roadmap-slot">${escapeHtml(row.slotLabelRu)}</td>
+                    <td class="poe2-roadmap-slot">${escapeHtml(isEn ? (row.slotLabelEn || row.slotLabelRu) : row.slotLabelRu)}</td>
                     ${renderRoadmapCell(row.budget, 'budget', activeTierKey, row.slotKey, lang)}
                     ${renderRoadmapCell(row.mid, 'mid', activeTierKey, row.slotKey, lang)}
                     ${renderRoadmapCell(row.endgame, 'endgame', activeTierKey, row.slotKey, lang)}
@@ -569,37 +600,37 @@
         <div class="ehp-dashboard">
           <div class="dossier-section">
             <div class="section-heading">
-              <span>Сопротивления (Эндгейм -60%)</span>
-              <span class="points-counter">Кап ${stats.maxFireRes}%</span>
+              <span>${escapeHtml(t('gear.resTitle'))}</span>
+              <span class="points-counter">${escapeHtml(t('gear.resCap', { cap: stats.maxFireRes }))}</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:9px;">
-              ${renderResBar('Огонь (Fire)', stats.fireRes, stats.fireEff, stats.maxFireRes, '#e06d53')}
-              ${renderResBar('Холод (Cold)', stats.coldRes, stats.coldEff, 75, '#68b4e8')}
-              ${renderResBar('Молния (Lightning)', stats.lightRes, stats.lightEff, 75, '#e8c468')}
-              ${renderResBar('Хаос (Chaos)', stats.chaosRes, stats.chaosEff, 75, '#b678e8')}
+              ${renderResBar(t('gear.resFire'), stats.fireRes, stats.fireEff, stats.maxFireRes, '#e06d53')}
+              ${renderResBar(t('gear.resCold'), stats.coldRes, stats.coldEff, 75, '#68b4e8')}
+              ${renderResBar(t('gear.resLight'), stats.lightRes, stats.lightEff, 75, '#e8c468')}
+              ${renderResBar(t('gear.resChaos'), stats.chaosRes, stats.chaosEff, 75, '#b678e8')}
             </div>
           </div>
 
           <div class="dossier-section">
             <div class="section-heading">
-              <span>Выживаемость и EHP</span>
-              <span class="points-counter text-gold">Итог</span>
+              <span>${escapeHtml(t('gear.survTitle'))}</span>
+              <span class="points-counter text-gold">${escapeHtml(t('gear.survTotal'))}</span>
             </div>
             <div class="ehp-big-grid">
               <div class="ehp-metric">
-                <span class="text-muted">Эффективное ХП (EHP)</span>
-                <strong class="tabular text-gold">${stats.ehp.toLocaleString('ru-RU')}</strong>
+                <span class="text-muted">${escapeHtml(t('gear.ehp'))}</span>
+                <strong class="tabular text-gold">${i18n ? i18n.formatNumber(stats.ehp) : stats.ehp}</strong>
               </div>
               <div class="ehp-metric">
-                <span class="text-muted">Поглощение физ. (Броня)</span>
+                <span class="text-muted">${escapeHtml(t('gear.physMit'))}</span>
                 <strong class="tabular">${stats.physMitPct}%</strong>
               </div>
               <div class="ehp-metric">
-                <span class="text-muted">Шанс уклонения</span>
+                <span class="text-muted">${escapeHtml(t('gear.evaChance'))}</span>
                 <strong class="tabular">${stats.evaPct}%</strong>
               </div>
               <div class="ehp-metric">
-                <span class="text-muted">Блок щитом</span>
+                <span class="text-muted">${escapeHtml(t('gear.blockChance'))}</span>
                 <strong class="tabular">${stats.blockChance}%</strong>
               </div>
             </div>
@@ -607,8 +638,8 @@
 
           <div class="dossier-section" style="grid-column: 1 / -1;">
             <div class="section-heading">
-              <span>Ручная подгонка статов с вещей (для точного расчёта)</span>
-              <span class="points-counter">Обновляет EHP и DPS мгновенно</span>
+              <span>${escapeHtml(t('gear.manualTitle'))}</span>
+              <span class="points-counter">${escapeHtml(t('gear.manualHint'))}</span>
             </div>
             <div class="gear-calc-inputs">
               ${gearFields.map((f) => `
@@ -621,30 +652,30 @@
           </div>
         </div>
 
-        <h2 style="font-size:17px;margin-bottom:10px;">Приоритеты экипировки — ${escapeHtml(activeTierMeta.titleRu || '')} (10 слотов)</h2>
+        <h2 style="font-size:17px;margin-bottom:10px;">${escapeHtml(t('gear.prioritiesTitle', { tier: tierDisplayTitle }))}</h2>
         <div class="gear-grid">${gearHtml}</div>
 
-        <h2 style="font-size:17px;margin-bottom:10px;">План прогрессии по этапам (Акты → Жестокий → Эндгейм)</h2>
+        <h2 style="font-size:17px;margin-bottom:10px;">${escapeHtml(t('gear.progressionTitle'))}</h2>
         <div class="gear-grid" style="grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));">${stageCards}</div>
 
         <div class="guide-columns">
           <div class="guide-box">
-            <h3 style="font-size:15px;color:var(--dex);">Сильные стороны билда</h3>
+            <h3 style="font-size:15px;color:var(--dex);">${escapeHtml(t('gear.pros'))}</h3>
             <ul class="guide-list">
-              ${pros.map((p) => `<li>${escapeHtml(p)}</li>`).join('') || '<li>Универсальная сборка</li>'}
+              ${pros.map((p) => `<li>${escapeHtml(p)}</li>`).join('') || `<li>${isEn ? 'Flexible build' : 'Универсальная сборка'}</li>`}
             </ul>
           </div>
 
           <div class="guide-box">
-            <h3 style="font-size:15px;color:#f08a8a;">Слабые стороны и нюансы</h3>
+            <h3 style="font-size:15px;color:#f08a8a;">${escapeHtml(t('gear.cons'))}</h3>
             <ul class="guide-list">
-              ${cons.map((c) => `<li>${escapeHtml(c)}</li>`).join('') || '<li>Зависит от базового оружия</li>'}
+              ${cons.map((c) => `<li>${escapeHtml(c)}</li>`).join('') || `<li>${isEn ? 'Depends on weapon base' : 'Зависит от базового оружия'}</li>`}
             </ul>
           </div>
 
           <div class="guide-box">
-            <h3 style="font-size:15px;color:var(--gold-bright);">Совет по прокачке и старт-игре</h3>
-            <p style="margin-top:10px;font-size:13px;line-height:1.55;">${escapeHtml(state.levelingNotes || 'Следуйте указателям на древе пассивных умений по этапам.')}</p>
+            <h3 style="font-size:15px;color:var(--gold-bright);">${escapeHtml(t('gear.leveling'))}</h3>
+            <p style="margin-top:10px;font-size:13px;line-height:1.55;">${escapeHtml(state.levelingNotes || (isEn ? 'Follow the route pointers on the passive tree.' : 'Следуйте указателям на древе пассивных умений по этапам.'))}</p>
           </div>
         </div>
       `;
@@ -755,44 +786,48 @@
     },
 
     openItemPicker(slotKey, tierKey) {
+      const i18n = window.POE2.I18n;
+      const t = (k, v) => (i18n ? i18n.t(k, v) : k);
       const store = window.POE2.Store;
+      const isEn = store.getState().lang === 'en';
       const catalog = window.POE2.GearCatalog;
       const dbMeta = (window.POE2.ITEMS_DB && window.POE2.ITEMS_DB.meta) || null;
       const tKey = ['budget', 'mid', 'endgame'].includes(tierKey) ? tierKey : (store.getState().gearTier || 'endgame');
-      const tierLabel = (catalog.TIER_META[tKey] && catalog.TIER_META[tKey].titleRu) || tKey;
-      const slotLabel = (catalog.SLOT_META[slotKey] && catalog.SLOT_META[slotKey].labelRu) || slotKey;
+      const tierLabel = isEn ? t('gear.tier.' + tKey) : ((catalog.TIER_META[tKey] && catalog.TIER_META[tKey].titleRu) || tKey);
+      const slotMeta = catalog.SLOT_META[slotKey] || {};
+      const slotLabel = isEn ? (slotMeta.labelEn || slotMeta.labelRu || slotKey) : (slotMeta.labelRu || slotKey);
 
       const allItems = catalog.getAllItemsForSlot(slotKey);
-      const classOptions = Array.from(new Set(allItems.map((it) => it.itemClassRu || it.itemClassEn).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ru'));
+      const classOptions = Array.from(new Set(allItems.map((it) => (isEn ? (it.itemClassEn || it.itemClassRu) : (it.itemClassRu || it.itemClassEn))).filter(Boolean))).sort((a, b) => a.localeCompare(b, isEn ? 'en' : 'ru'));
 
       const bodyHtml = `
         <div class="item-picker-modal">
           <div class="item-picker-meta">
-            <span>Слот: <strong>${escapeHtml(slotLabel)}</strong> · Этап: <strong>${escapeHtml(tierLabel)}</strong></span>
-            ${dbMeta ? `<span class="tag-chip">База PoE 2: ${dbMeta.totalCount} предм. (${escapeHtml(dbMeta.updatedAt)})</span>` : ''}
+            <span>${escapeHtml(t('gear.pickerSlot'))}: <strong>${escapeHtml(slotLabel)}</strong> · ${escapeHtml(t('gear.pickerTier'))}: <strong>${escapeHtml(tierLabel)}</strong></span>
+            ${dbMeta ? `<span class="tag-chip">${escapeHtml(t('gear.pickerDbBadge', { n: dbMeta.totalCount, date: dbMeta.updatedAt }))}</span>` : ''}
           </div>
           <div class="item-picker-controls">
-            <input id="item-picker-search" type="search" class="input-field" placeholder="Поиск по названию (RU / EN) или моду…" />
+            <input id="item-picker-search" type="search" class="input-field" placeholder="${escapeHtml(t('gear.pickerSearch'))}" />
             <select id="item-picker-rarity" class="input-field input-field--sm">
-              <option value="all">Все (${allItems.length})</option>
-              <option value="unique">Уникальные (${allItems.filter((x) => x.rarity === 'unique').length})</option>
-              <option value="base">Базы (${allItems.filter((x) => x.rarity !== 'unique').length})</option>
+              <option value="all">${escapeHtml(t('gear.pickerAll', { n: allItems.length }))}</option>
+              <option value="unique">${escapeHtml(t('gear.pickerUnique', { n: allItems.filter((x) => x.rarity === 'unique').length }))}</option>
+              <option value="base">${escapeHtml(t('gear.pickerBase', { n: allItems.filter((x) => x.rarity !== 'unique').length }))}</option>
             </select>
             <select id="item-picker-class" class="input-field input-field--sm">
-              <option value="all">Все типы</option>
+              <option value="all">${escapeHtml(t('gear.pickerAllTypes'))}</option>
               ${classOptions.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
             </select>
           </div>
           <div id="item-picker-count" class="muted-note"></div>
           <div id="item-picker-list" class="item-picker-list"></div>
           <div class="item-picker-footer">
-            <button type="button" class="btn btn--ghost btn--sm" id="item-picker-default">По умолчанию</button>
-            <button type="button" class="btn btn--danger-ghost btn--sm" id="item-picker-clear">Очистить слот</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="item-picker-default">${escapeHtml(t('common.default'))}</button>
+            <button type="button" class="btn btn--danger-ghost btn--sm" id="item-picker-clear">${escapeHtml(t('common.clearSlot'))}</button>
           </div>
         </div>
       `;
 
-      window.POE2.openModal(`Выбор предмета — ${slotLabel}`, bodyHtml, (modalBody) => {
+      window.POE2.openModal(t('gear.pickerTitle', { slot: slotLabel }), bodyHtml, (modalBody) => {
         const searchEl = modalBody.querySelector('#item-picker-search');
         const rarityEl = modalBody.querySelector('#item-picker-rarity');
         const classEl = modalBody.querySelector('#item-picker-class');
@@ -807,19 +842,20 @@
           const matched = allItems.filter((it) => {
             if (rar === 'unique' && it.rarity !== 'unique') return false;
             if (rar === 'base' && it.rarity === 'unique') return false;
-            if (clsVal !== 'all' && (it.itemClassRu || it.itemClassEn) !== clsVal) return false;
+            const clsName = isEn ? (it.itemClassEn || it.itemClassRu) : (it.itemClassRu || it.itemClassEn);
+            if (clsVal !== 'all' && clsName !== clsVal) return false;
             if (!q) return true;
-            const hay = `${it.nameRu || ''} ${it.nameEn || ''} ${it.baseRu || ''} ${it.baseEn || ''} ${it.itemClassRu || ''} ${it.implicitRu || ''} ${(it.uniqueModsRu || []).join(' ')}`.toLowerCase();
+            const hay = `${it.nameRu || ''} ${it.nameEn || ''} ${it.baseRu || ''} ${it.baseEn || ''} ${it.itemClassRu || ''} ${it.itemClassEn || ''} ${it.implicitRu || ''} ${(it.uniqueModsRu || []).join(' ')}`.toLowerCase();
             return hay.includes(q);
           });
 
           const shown = matched.slice(0, 80);
           countEl.textContent = matched.length > shown.length
-            ? `Показано ${shown.length} из ${matched.length} — уточните поиск`
-            : `Найдено: ${matched.length}`;
+            ? t('gear.pickerShown', { shown: shown.length, total: matched.length })
+            : t('gear.pickerFound', { n: matched.length });
 
           if (!shown.length) {
-            listEl.innerHTML = `<div class="empty-state">Ничего не найдено по запросу.</div>`;
+            listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('gear.pickerEmpty'))}</div>`;
             return;
           }
 

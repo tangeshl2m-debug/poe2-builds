@@ -813,36 +813,39 @@
       const ws1Count = (state.weaponSet1Nodes || []).length;
       const ws2Count = (state.weaponSet2Nodes || []).length;
 
+      const i18n = window.POE2.I18n;
+      const t = (k, v) => (i18n ? i18n.t(k, v) : k);
+      const isEn = state.lang === 'en';
       container.innerHTML = `
         <div class="tree-workspace">
           <!-- Top Tree HUD -->
           <div class="tree-hud-top">
             <div class="tree-hud-group">
-              <input id="tree-search" type="search" class="tree-search-input" placeholder="Поиск (напр. Giant's Blood, Жизнь)..." value="${escapeHtml(state.treeOptions.searchQuery)}" />
+              <input id="tree-search" type="search" class="tree-search-input" placeholder="${escapeHtml(t('tree.searchPlaceholder'))}" value="${escapeHtml(state.treeOptions.searchQuery)}" />
               <button type="button" id="btn-toggle-arrows" class="toggle-chip ${state.treeOptions.showArrows ? 'is-active' : ''}">
-                ➜ Стрелки
+                ${escapeHtml(t('tree.arrows'))}
               </button>
               <button type="button" id="btn-toggle-pointers" class="toggle-chip ${state.treeOptions.showPointers ? 'is-active' : ''}">
-                ✦ Указатели
+                ${escapeHtml(t('tree.pointers'))}
               </button>
               <button type="button" id="btn-toggle-asc" class="toggle-chip ${state.treeOptions.showAscDrawer ? 'is-active' : ''}">
-                ♛ Восхождение (${Math.max(0, (state.allocatedAscNodes || []).length - 1)}/8)
+                ${escapeHtml(t('tree.asc', { n: Math.max(0, (state.allocatedAscNodes || []).length - 1) }))}
               </button>
             </div>
 
             <div class="tree-hud-group">
-              <button type="button" class="toggle-chip ${state.weaponSetMode === 'main' ? 'is-active' : ''}" data-ws-mode="main">Общие</button>
-              <button type="button" class="toggle-chip ${state.weaponSetMode === 'set1' ? 'is-active' : ''}" data-ws-mode="set1" style="${state.weaponSetMode === 'set1' ? 'border-color:#4fa8ff;color:#4fa8ff;' : ''}">Оружие I (${ws1Count}/24)</button>
-              <button type="button" class="toggle-chip ${state.weaponSetMode === 'set2' ? 'is-active' : ''}" data-ws-mode="set2" style="${state.weaponSetMode === 'set2' ? 'border-color:#c46bff;color:#c46bff;' : ''}">Оружие II (${ws2Count}/24)</button>
+              <button type="button" class="toggle-chip ${state.weaponSetMode === 'main' ? 'is-active' : ''}" data-ws-mode="main">${escapeHtml(t('tree.main'))}</button>
+              <button type="button" class="toggle-chip ${state.weaponSetMode === 'set1' ? 'is-active' : ''}" data-ws-mode="set1" style="${state.weaponSetMode === 'set1' ? 'border-color:#4fa8ff;color:#4fa8ff;' : ''}">${isEn ? 'Weapon I' : 'Оружие I'} (${ws1Count}/24)</button>
+              <button type="button" class="toggle-chip ${state.weaponSetMode === 'set2' ? 'is-active' : ''}" data-ws-mode="set2" style="${state.weaponSetMode === 'set2' ? 'border-color:#c46bff;color:#c46bff;' : ''}">${isEn ? 'Weapon II' : 'Оружие II'} (${ws2Count}/24)</button>
             </div>
 
             <div class="tree-hud-group">
-              <button type="button" id="btn-zoom-in" class="btn btn--sm" title="Приблизить">+</button>
-              <button type="button" id="btn-zoom-out" class="btn btn--sm" title="Отдалить">−</button>
-              <button type="button" id="btn-fit-build" class="btn btn--sm btn--secondary">Вместить</button>
-              <button type="button" id="btn-center-class" class="btn btn--sm">Старт</button>
-              <button type="button" id="btn-focus-asc" class="btn btn--sm">Колесо</button>
-              <button type="button" id="btn-clear-tree" class="btn btn--sm btn--danger-ghost">Очистить</button>
+              <button type="button" id="btn-zoom-in" class="btn btn--sm" title="${isEn ? 'Zoom in' : 'Приблизить'}">+</button>
+              <button type="button" id="btn-zoom-out" class="btn btn--sm" title="${isEn ? 'Zoom out' : 'Отдалить'}">−</button>
+              <button type="button" id="btn-fit-build" class="btn btn--sm btn--secondary">${escapeHtml(t('tree.fit'))}</button>
+              <button type="button" id="btn-center-class" class="btn btn--sm">${isEn ? 'Start' : 'Старт'}</button>
+              <button type="button" id="btn-focus-asc" class="btn btn--sm">${isEn ? 'Asc. Wheel' : 'Колесо'}</button>
+              <button type="button" id="btn-clear-tree" class="btn btn--sm btn--danger-ghost">${escapeHtml(t('tree.reset'))}</button>
             </div>
           </div>
 
@@ -850,57 +853,57 @@
           <div id="asc-drawer" class="asc-drawer" ${state.treeOptions.showAscDrawer ? '' : 'hidden'}>
             <div class="asc-drawer__header">
               <div>
-                <div style="font-size:11px;color:var(--gold-etched);">Восхождение PoE 2</div>
-                <strong style="font-family:var(--font-display);font-size:15px;">${escapeHtml(asc.nameRu)} (${escapeHtml(asc.nameEn)})</strong>
+                <div style="font-size:11px;color:var(--gold-etched);">${escapeHtml(t('tree.ascSubtitle'))}</div>
+                <strong style="font-family:var(--font-display);font-size:15px;">${escapeHtml(isEn ? asc.nameEn : asc.nameRu)} (${escapeHtml(isEn ? asc.nameRu : asc.nameEn)})</strong>
               </div>
               <button type="button" id="btn-close-asc" class="icon-btn" style="width:26px;height:26px;">✕</button>
             </div>
             <p style="font-size:11.5px;color:var(--muted-ash);margin-bottom:8px;">${escapeHtml(asc.summary)}</p>
             <button type="button" id="btn-fly-to-asc" class="btn btn--secondary btn--sm" style="width:100%;margin-bottom:10px;">
-              Перелететь к колесу Восхождения на древе
+              ${isEn ? 'Jump to Ascendancy Wheel' : 'Перелететь к колесу Восхождения на древе'}
             </button>
             <div class="asc-order-list">
-              <div style="font-size:11px;color:var(--gold-etched);font-weight:600;margin-bottom:4px;">Порядок взятия по испытаниям (1 → 4):</div>
+              <div style="font-size:11px;color:var(--gold-etched);font-weight:600;margin-bottom:4px;">${isEn ? 'Trial allocation order (1 → 4):' : 'Порядок взятия по испытаниям (1 → 4):'}</div>
               ${(state.ascendancyOrder || []).map((id, i) => {
                 const an = tree.nodeMap[String(id)];
                 if (!an) return '';
-                const loc = window.POE2.I18n ? window.POE2.I18n.getNodeText(an, cls.realName, state.lang) : { name: an.n, stats: an.s };
+                const loc = window.POE2.I18n && window.POE2.I18n.getNodeText ? window.POE2.I18n.getNodeText(an, cls.realName, state.lang) : { name: an.n, stats: an.s };
                 return `
                   <div style="padding:5px 7px;background:var(--bg-input);border:1px solid var(--border-iron);border-radius:4px;cursor:pointer;" data-fly-node="${an.id}">
                     <div><strong class="text-gold">${i + 1}. ${escapeHtml(loc.name)}</strong></div>
                     <div class="text-muted" style="font-size:11px;">${escapeHtml((loc.stats || [])[0] || '')}</div>
                   </div>
                 `;
-              }).join('') || '<div class="text-muted">Откройте колесо Восхождения на древе и кликайте узлы.</div>'}
+              }).join('') || `<div class="text-muted">${isEn ? 'Open the Ascendancy wheel on the tree and click nodes.' : 'Откройте колесо Восхождения на древе и кликайте узлы.'}</div>`}
             </div>
           </div>
 
           <!-- High-DPI Canvas -->
-          <canvas id="passive-tree-canvas" class="tree-svg" aria-label="Оригинальное древо пассивных умений Path of Exile 2"></canvas>
+          <canvas id="passive-tree-canvas" class="tree-svg" aria-label="Path of Exile 2 Passive Tree"></canvas>
 
           <!-- Bottom Legend & Guided Route Tour -->
           <div class="tree-hud-bottom">
             <div class="tree-legend">
-              <span class="legend-item"><i class="legend-dot" style="background:#e8c468;"></i> Акты 1–3</span>
-              <span class="legend-item"><i class="legend-dot" style="background:#d98236;"></i> Жестокий</span>
-              <span class="legend-item"><i class="legend-dot" style="background:#d94b4b;"></i> Эндгейм</span>
-              <span class="legend-item"><i class="legend-dot" style="background:#4ec9a0;"></i> Свой</span>
-              <span class="legend-item"><i class="legend-dot" style="background:#4fa8ff;"></i> Оруж. I</span>
-              <span class="legend-item"><i class="legend-dot" style="background:#c46bff;"></i> Оруж. II</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#e8c468;"></i> ${escapeHtml(t('sidebar.stage.acts'))}</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#d98236;"></i> ${escapeHtml(t('sidebar.stage.cruel'))}</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#d94b4b;"></i> ${escapeHtml(t('sidebar.stage.endgame'))}</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#4ec9a0;"></i> ${isEn ? 'Custom' : 'Свой'}</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#4fa8ff;"></i> ${isEn ? 'Wep I' : 'Оруж. I'}</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#c46bff;"></i> ${isEn ? 'Wep II' : 'Оруж. II'}</span>
             </div>
 
             ${activePointer ? `
               <div class="tour-card">
                 <div class="tour-card__header">
-                  <span class="tour-card__step-badge">Указатель ${tourIdx + 1} из ${pointers.length}</span>
-                  <span class="text-muted" style="font-size:11.5px;">Этап: ${escapeHtml(state.stagesSnapshot[state.stage]?.label || '')}</span>
+                  <span class="tour-card__step-badge">${escapeHtml(t('tree.pointerBadge', { i: tourIdx + 1, n: pointers.length }))}</span>
+                  <span class="text-muted" style="font-size:11.5px;">${isEn ? 'Stage:' : 'Этап:'} ${escapeHtml(state.stagesSnapshot[state.stage]?.label || '')}</span>
                 </div>
                 <div class="tour-card__title">${escapeHtml(activePointer.title)}</div>
                 <div class="tour-card__note">${escapeHtml(activePointer.note)}</div>
                 <div class="tour-card__controls">
-                  <button type="button" id="btn-tour-prev" class="btn btn--sm" ${tourIdx === 0 ? 'disabled' : ''}>◀ Назад</button>
-                  <button type="button" id="btn-tour-focus" class="btn btn--sm btn--secondary">Показать узел</button>
-                  <button type="button" id="btn-tour-next" class="btn btn--sm btn--primary" ${tourIdx >= pointers.length - 1 ? 'disabled' : ''}>Далее ▶</button>
+                  <button type="button" id="btn-tour-prev" class="btn btn--sm" ${tourIdx === 0 ? 'disabled' : ''}>${escapeHtml(t('tree.prev'))}</button>
+                  <button type="button" id="btn-tour-focus" class="btn btn--sm btn--secondary">${escapeHtml(t('tree.focus'))}</button>
+                  <button type="button" id="btn-tour-next" class="btn btn--sm btn--primary" ${tourIdx >= pointers.length - 1 ? 'disabled' : ''}>${escapeHtml(t('tree.next'))}</button>
                 </div>
               </div>
             ` : ''}

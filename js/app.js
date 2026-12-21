@@ -43,24 +43,33 @@
     const asc = store.getCurrentAscendancy();
     const stats = store.getComputedStats();
 
+    // Apply static i18n DOM labels (header, sidebar, tabs)
+    const i18n = window.POE2.I18n;
+    const t = (k, v) => (i18n ? i18n.t(k, v) : k);
+    const fmt = (n) => (i18n ? i18n.formatNumber(n) : Number(n || 0).toLocaleString('ru-RU'));
+    const isEn = state.lang === 'en';
+    if (i18n && i18n.applyStaticDom) i18n.applyStaticDom();
+
     // Header build pill & badge
     const pill = document.getElementById('header-build-pill');
     if (pill) {
-      pill.innerHTML = `<strong>${escapeHtml(cls.nameRu)} (${escapeHtml(asc.nameRu)})</strong> <span class="text-muted">·</span> <span>${escapeHtml(state.title)}</span>`;
+      const cName = isEn ? cls.nameEn : cls.nameRu;
+      const aName = isEn ? asc.nameEn : asc.nameRu;
+      pill.innerHTML = `<strong>${escapeHtml(cName)} (${escapeHtml(aName)})</strong> <span class="text-muted">·</span> <span>${escapeHtml(state.title)}</span>`;
     }
     const modeBadge = document.getElementById('header-mode-badge');
     if (modeBadge) {
       modeBadge.className = `mode-badge ${state.mode === 'custom' ? 'mode-badge--custom' : 'mode-badge--curated'}`;
-      modeBadge.textContent = state.mode === 'custom' ? 'Свой билд' : 'Встроенный гайд';
+      modeBadge.textContent = state.mode === 'custom' ? t('header.mode.custom') : t('header.mode.curated');
     }
     const authBtn = document.getElementById('btn-auth-account');
     if (authBtn && window.POE2.CommunityService) {
       const user = window.POE2.CommunityService.getUser();
-      authBtn.textContent = user ? `● ${user.displayName}` : 'Аккаунт';
+      authBtn.textContent = user ? `● ${user.displayName}` : t('header.account');
       authBtn.classList.toggle('is-signed-in', Boolean(user));
       authBtn.title = user
-        ? `Вы вошли как ${user.displayName} (${user.email})`
-        : 'Войти или зарегистрироваться по Email';
+        ? (isEn ? `Signed in as ${user.displayName} (${user.email})` : `Вы вошли как ${user.displayName} (${user.email})`)
+        : t('header.account.title');
     }
 
     // Sidebar Class Crest & Selects
@@ -69,16 +78,18 @@
 
     const clsSelect = document.getElementById('sidebar-class-select');
     if (clsSelect) {
-      clsSelect.innerHTML = window.POE2.CLASSES.map((c) =>
-        `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${escapeHtml(c.nameRu)} (${escapeHtml(c.nameEn)})</option>`
-      ).join('');
+      clsSelect.innerHTML = window.POE2.CLASSES.map((c) => {
+        const lbl = isEn ? `${c.nameEn} (${c.nameRu})` : `${c.nameRu} (${c.nameEn})`;
+        return `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+      }).join('');
     }
 
     const ascSelect = document.getElementById('sidebar-asc-select');
     if (ascSelect) {
-      ascSelect.innerHTML = cls.ascendancies.map((a) =>
-        `<option value="${a.id}" ${a.id === asc.id ? 'selected' : ''}>${escapeHtml(a.nameRu)} (${escapeHtml(a.nameEn)})</option>`
-      ).join('');
+      ascSelect.innerHTML = cls.ascendancies.map((a) => {
+        const lbl = isEn ? `${a.nameEn} (${a.nameRu})` : `${a.nameRu} (${a.nameEn})`;
+        return `<option value="${a.id}" ${a.id === asc.id ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+      }).join('');
     }
 
     const buildSelect = document.getElementById('sidebar-build-select');
@@ -100,32 +111,32 @@
 
       const optsHtml = [];
       if (currentVal === '__custom__') {
-        optsHtml.push(`<option value="__custom__" selected>[Свой] ${escapeHtml(state.title)}</option>`);
+        optsHtml.push(`<option value="__custom__" selected>${escapeHtml(t('sidebar.customPrefix'))} ${escapeHtml(state.title)}</option>`);
       }
       if (classBuilds.length) {
-        optsHtml.push(`<optgroup label="Билды класса: ${escapeHtml(cls.nameRu)}">`);
+        optsHtml.push(`<optgroup label="${escapeHtml(t('sidebar.optgroup.class'))} ${escapeHtml(isEn ? cls.nameEn : cls.nameRu)}">`);
         classBuilds.forEach((b) => {
           const val = `curated:${b.id}`;
           const a = cls.ascendancies.find((x) => x.id === b.ascendancyId);
-          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${escapeHtml(b.title)} (${a ? escapeHtml(a.nameRu) : ''})</option>`);
+          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${escapeHtml(b.title)} (${a ? escapeHtml(isEn ? a.nameEn : a.nameRu) : ''})</option>`);
         });
         optsHtml.push('</optgroup>');
       }
       if (savedList.length) {
-        optsHtml.push('<optgroup label="Мои сохранённые билды">');
+        optsHtml.push(`<optgroup label="${escapeHtml(t('sidebar.optgroup.saved'))}">`);
         savedList.forEach((sb) => {
           const val = `saved:${sb.id}`;
           const c = window.POE2.CLASSES.find((x) => x.id === sb.classId);
-          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${escapeHtml(sb.title)} (${c ? escapeHtml(c.nameRu) : ''})</option>`);
+          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${escapeHtml(sb.title)} (${c ? escapeHtml(isEn ? c.nameEn : c.nameRu) : ''})</option>`);
         });
         optsHtml.push('</optgroup>');
       }
       if (otherBuilds.length) {
-        optsHtml.push('<optgroup label="Все остальные встроенные билды">');
+        optsHtml.push(`<optgroup label="${escapeHtml(t('sidebar.optgroup.other'))}">`);
         otherBuilds.forEach((b) => {
           const val = `curated:${b.id}`;
           const c = window.POE2.CLASSES.find((x) => x.id === b.classId);
-          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${c ? escapeHtml(c.nameRu) + ': ' : ''}${escapeHtml(b.title)}</option>`);
+          optsHtml.push(`<option value="${val}" ${currentVal === val ? 'selected' : ''}>${c ? escapeHtml(isEn ? c.nameEn : c.nameRu) + ': ' : ''}${escapeHtml(b.title)}</option>`);
         });
         optsHtml.push('</optgroup>');
       }
@@ -143,7 +154,10 @@
     });
     const stObj = state.stagesSnapshot && state.stagesSnapshot[state.stage];
     const stLbl = document.getElementById('sidebar-stage-level');
-    if (stLbl) stLbl.textContent = stObj ? stObj.levelRange : 'Ур. 85+';
+    if (stLbl) {
+      const rawLv = stObj ? stObj.levelRange : (isEn ? 'Lv. 85+' : 'Ур. 85+');
+      stLbl.textContent = isEn ? String(rawLv).replace(/Ур\./g, 'Lv.') : rawLv;
+    }
 
     // Points & Resource Meters
     const passivePoints = Math.max(0, state.allocatedNodes.length - 1);
@@ -167,27 +181,27 @@
     document.getElementById('stat-str').textContent = stats.str;
     document.getElementById('stat-dex').textContent = stats.dex;
     document.getElementById('stat-int').textContent = stats.int;
-    document.getElementById('stat-life').textContent = stats.life.toLocaleString('ru-RU');
-    document.getElementById('stat-es').textContent = stats.es.toLocaleString('ru-RU');
-    document.getElementById('stat-mana').textContent = stats.mana.toLocaleString('ru-RU');
-    document.getElementById('stat-def').textContent = `${stats.armour.toLocaleString('ru-RU')} / ${stats.evasion.toLocaleString('ru-RU')}`;
+    document.getElementById('stat-life').textContent = fmt(stats.life);
+    document.getElementById('stat-es').textContent = fmt(stats.es);
+    document.getElementById('stat-mana').textContent = fmt(stats.mana);
+    document.getElementById('stat-def').textContent = `${fmt(stats.armour)} / ${fmt(stats.evasion)}`;
     document.getElementById('stat-crit').textContent = `+${stats.critChance}%`;
     const resEl = document.getElementById('stat-res');
     if (resEl) resEl.textContent = `${stats.fireEff}/${stats.coldEff}/${stats.lightEff}/${stats.chaosEff}`;
     const ehpEl = document.getElementById('stat-ehp');
-    if (ehpEl) ehpEl.textContent = stats.ehp.toLocaleString('ru-RU');
-    document.getElementById('stat-dps').textContent = stats.estDps.toLocaleString('ru-RU');
+    if (ehpEl) ehpEl.textContent = fmt(stats.ehp);
+    document.getElementById('stat-dps').textContent = fmt(stats.estDps);
 
     const langBtn = document.getElementById('btn-toggle-lang');
     if (langBtn) {
-      langBtn.textContent = state.lang === 'ru' ? 'Язык: RU' : 'Lang: EN';
+      langBtn.textContent = t('header.lang.btn');
     }
 
     const ksBox = document.getElementById('stat-keystones-list');
     if (ksBox) {
       ksBox.innerHTML = stats.keystones.length
-        ? stats.keystones.map((k) => `<span class="keystone-chip" title="${escapeHtml(k.n || k.nameEn)}">${escapeHtml(k.n || k.nameRu)}</span>`).join('')
-        : '<span class="text-muted" style="font-size:11.5px;">Ключевые таланты (Keystones) пока не выбраны</span>';
+        ? stats.keystones.map((k) => `<span class="keystone-chip" title="${escapeHtml(k.n || k.nameEn)}">${escapeHtml(isEn ? (k.nameEn || k.n) : (k.n || k.nameRu))}</span>`).join('')
+        : `<span class="text-muted" style="font-size:11.5px;">${escapeHtml(t('sidebar.keystones.empty'))}</span>`;
     }
 
     // Saved Builds List
@@ -195,7 +209,7 @@
     document.getElementById('saved-builds-count').textContent = String(state.savedBuilds.length);
     if (savedList) {
       savedList.innerHTML = state.savedBuilds.length === 0
-        ? '<div class="text-muted" style="font-size:12px;">Нет сохранённых билдов. Нажмите «Сохранить» сверху.</div>'
+        ? `<div class="text-muted" style="font-size:12px;">${escapeHtml(t('sidebar.saved.empty'))}</div>`
         : state.savedBuilds.map((sb) => {
             const c = window.POE2.CLASSES.find((x) => x.id === sb.classId);
             const active = state.customBuildId === sb.id;
@@ -203,9 +217,9 @@
               <div class="saved-build-item ${active ? 'is-active' : ''}">
                 <div class="saved-build-item__info" data-load-saved="${sb.id}">
                   <div class="saved-build-item__title">${escapeHtml(sb.title)}</div>
-                  <div class="saved-build-item__meta">${c ? escapeHtml(c.nameRu) : ''} · ${Math.max(0, (sb.allocatedNodes || []).length - 1)} пасс.</div>
+                  <div class="saved-build-item__meta">${c ? escapeHtml(isEn ? c.nameEn : c.nameRu) : ''} · ${Math.max(0, (sb.allocatedNodes || []).length - 1)} ${escapeHtml(t('sidebar.saved.passives'))}</div>
                 </div>
-                <button type="button" class="icon-btn" style="width:24px;height:24px;font-size:11px;" data-delete-saved="${sb.id}" title="Удалить">✕</button>
+                <button type="button" class="icon-btn" style="width:24px;height:24px;font-size:11px;" data-delete-saved="${sb.id}" title="${escapeHtml(t('common.delete'))}">✕</button>
               </div>
             `;
           }).join('');
@@ -255,9 +269,9 @@
     if (!quietToast) {
       try {
         await navigator.clipboard.writeText(url);
-        window.POE2.showToast('Короткая ссылка на билд скопирована в буфер обмена!');
+        window.POE2.showToast(window.POE2.I18n.t('toast.shareCopied'));
       } catch {
-        window.POE2.showToast('Ссылка обновлена в адресной строке браузера.');
+        window.POE2.showToast(window.POE2.I18n.t('toast.shareUpdated'));
       }
     }
     return url;
@@ -279,9 +293,10 @@
     );
     const mainGem = entry.skills?.active?.[0] && window.POE2.GemLookup[entry.skills.active[0].gemId];
     const lang = window.POE2.Store?.getState?.().lang || 'ru';
+    const isEn = lang === 'en';
     return {
       title: entry.title,
-      classLabel: `${cls.nameRu} (${asc.nameRu})`,
+      classLabel: `${isEn ? cls.nameEn : cls.nameRu} (${isEn ? asc.nameEn : asc.nameRu})`,
       points: Math.max(0, nodes.length - 1),
       mainSkill: mainGem ? (lang === 'en' ? mainGem.nameEn : mainGem.nameRu) : '—',
       stats
@@ -317,37 +332,40 @@
       <div id="cmp-result-wrap"></div>
     `;
 
-    window.POE2.openModal('Сравнение двух билдов', html, (body) => {
+    window.POE2.openModal(window.POE2.I18n.t('compare.title'), html, (body) => {
       const selA = body.querySelector('#cmp-select-a');
       const selB = body.querySelector('#cmp-select-b');
       const wrap = body.querySelector('#cmp-result-wrap');
 
       function renderTable() {
+        const i18n = window.POE2.I18n;
+        const isEn = i18n.getLang() === 'en';
+        const fmt = (n) => i18n.formatNumber(n);
         const itemA = allChoices.find((x) => x.id === selA.value) || allChoices[0];
         const itemB = allChoices.find((x) => x.id === selB.value) || allChoices[1];
         const A = computeBuildSummaryForCompare(itemA.obj);
         const B = computeBuildSummaryForCompare(itemB.obj);
 
         const rows = [
-          ['Класс и восхождение', A.classLabel, B.classLabel, null],
-          ['Главный скил', A.mainSkill, B.mainSkill, null],
-          ['Пассивных очков', A.points, B.points, A.points - B.points],
-          ['Оценка УВС (DPS)', A.stats.estDps.toLocaleString('ru-RU'), B.stats.estDps.toLocaleString('ru-RU'), A.stats.estDps - B.stats.estDps],
-          ['Эффективное ХП (EHP)', A.stats.ehp.toLocaleString('ru-RU'), B.stats.ehp.toLocaleString('ru-RU'), A.stats.ehp - B.stats.ehp],
-          ['Здоровье / ЭЩ', `${A.stats.life} / ${A.stats.es}`, `${B.stats.life} / ${B.stats.es}`, (A.stats.life + A.stats.es) - (B.stats.life + B.stats.es)],
-          ['Мана', A.stats.mana, B.stats.mana, A.stats.mana - B.stats.mana],
-          ['Дух (Исп. / Макс)', `${A.stats.spiritUsed}/${A.stats.spiritMax}`, `${B.stats.spiritUsed}/${B.stats.spiritMax}`, A.stats.spiritMax - B.stats.spiritMax],
-          ['Шанс крита (бонус)', `+${A.stats.critChance}%`, `+${B.stats.critChance}%`, A.stats.critChance - B.stats.critChance]
+          [isEn ? 'Class & Ascendancy' : 'Класс и восхождение', A.classLabel, B.classLabel, null],
+          [i18n.t('classes.mainSkill'), A.mainSkill, B.mainSkill, null],
+          [i18n.t('sidebar.passives'), A.points, B.points, A.points - B.points],
+          [i18n.t('sidebar.stat.dps'), fmt(A.stats.estDps), fmt(B.stats.estDps), A.stats.estDps - B.stats.estDps],
+          [i18n.t('sidebar.stat.ehp'), fmt(A.stats.ehp), fmt(B.stats.ehp), A.stats.ehp - B.stats.ehp],
+          [isEn ? 'Life / ES' : 'Здоровье / ЭЩ', `${A.stats.life} / ${A.stats.es}`, `${B.stats.life} / ${B.stats.es}`, (A.stats.life + A.stats.es) - (B.stats.life + B.stats.es)],
+          [i18n.t('sidebar.stat.mana'), A.stats.mana, B.stats.mana, A.stats.mana - B.stats.mana],
+          [isEn ? 'Spirit (Used / Max)' : 'Дух (Исп. / Макс)', `${A.stats.spiritUsed}/${A.stats.spiritMax}`, `${B.stats.spiritUsed}/${B.stats.spiritMax}`, A.stats.spiritMax - B.stats.spiritMax],
+          [i18n.t('sidebar.stat.crit'), `+${A.stats.critChance}%`, `+${B.stats.critChance}%`, A.stats.critChance - B.stats.critChance]
         ];
 
         wrap.innerHTML = `
           <table class="compare-table">
             <thead>
               <tr>
-                <th>Показатель</th>
+                <th>${escapeHtml(i18n.t('compare.metric'))}</th>
                 <th>${escapeHtml(A.title)}</th>
                 <th>${escapeHtml(B.title)}</th>
-                <th>Разница (A − B)</th>
+                <th>${isEn ? 'Diff (A − B)' : 'Разница (A − B)'}</th>
               </tr>
             </thead>
             <tbody>
@@ -559,13 +577,13 @@
 
     document.getElementById('btn-clone-build')?.addEventListener('click', () => {
       store.cloneToCustom();
-      window.POE2.showToast('Билд клонирован! Теперь вы можете свободно менять любые пассивки и камни.');
+      window.POE2.showToast(window.POE2.I18n.t('toast.cloned'));
     });
 
     document.getElementById('btn-save-build')?.addEventListener('click', () => {
       const currentName = store.getState().title;
       store.saveCurrentBuild(currentName);
-      window.POE2.showToast(`Билд «${store.getState().title}» сохранён в список «Мои билды».`);
+      window.POE2.showToast(window.POE2.I18n.t('toast.saved', { title: store.getState().title }));
     });
 
     document.getElementById('btn-auth-account')?.addEventListener('click', () => {
@@ -589,7 +607,7 @@
 
     document.getElementById('btn-reset-build')?.addEventListener('click', () => {
       store.resetCurrentBuild();
-      window.POE2.showToast('Изменения сброшены к исходному встроенному гайду.');
+      window.POE2.showToast(window.POE2.I18n.t('toast.reset'));
     });
 
     document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
