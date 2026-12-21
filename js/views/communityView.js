@@ -15,8 +15,10 @@
   ];
 
   const viewState = {
-    studioTab: 'basic', // 'basic' | 'skills' | 'gear' | 'guide'
+    studioTab: 'basic', // 'basic' | 'tree' | 'skills' | 'gear' | 'guide'
     studioGearTier: 'endgame', // 'budget' | 'mid' | 'endgame'
+    studioWeaponSet: 1, // 1 | 2
+    studioSelectedSlot: 'weapon',
     studioIsPublic: true,
     feedScope: 'all', // 'all' | 'mine' | 'saved'
     classFilter: 'all',
@@ -540,7 +542,8 @@
     const catalog = window.POE2.GearCatalog;
     const dbMeta = (window.POE2.ITEMS_DB && window.POE2.ITEMS_DB.meta) || null;
     const tKey = viewState.studioGearTier || state.gearTier || 'endgame';
-    const resolved = catalog.resolveBuildEquipment(state, 1, tKey, false);
+    const wsNum = Number(viewState.studioWeaponSet) === 2 ? 2 : 1;
+    const resolved = catalog.resolveBuildEquipment(state, wsNum, tKey, false);
     const slotOrder = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'];
     if (resolved.slots.ring3) slotOrder.push('ring3');
     slotOrder.push('lifeFlask', 'manaFlask', 'charm1', 'charm2', 'charm3');
@@ -551,40 +554,6 @@
       return sd && !sd.isEmpty && !sd.isLocked && !sd.isTwoHandGhost && sd.item;
     }).length;
 
-    const slotCards = slotOrder.map((sk) => {
-      const sd = resolved.slots[sk];
-      if (!sd) return '';
-      const item = sd.item;
-      const isUnique = item && item.rarity === 'unique';
-      const isEmptySlot = sd.isEmpty && !sd.isLocked && !sd.isTwoHandGhost;
-      const title = sd.isLocked
-        ? (en ? `Locked (${sd.lockBadgeRu || 'tier'})` : `Закрыто (${sd.lockBadgeRu || 'этап'})`)
-        : sd.isTwoHandGhost
-          ? (en ? 'Occupied (2H)' : 'Занято (2H оружие)')
-          : isEmptySlot || !item
-            ? tr('community.emptySlotHint')
-            : (en ? (item.nameEn || item.nameRu) : (item.nameRu || item.nameEn));
-      const sub = sd.isLocked
-        ? (en ? 'Unlocks later' : 'Откроется позже')
-        : sd.isTwoHandGhost
-          ? (item ? (en ? (item.nameEn || item.nameRu) : (item.nameRu || item.nameEn)) : (en ? 'Two-Handed' : 'Двуручное'))
-          : item
-            ? (en ? (item.itemClassEn || item.itemClassRu || '') : (item.itemClassRu || item.itemClassEn || ''))
-            : (en ? 'Pick from full PoE 2 DB' : 'Любой предмет из базы');
-      return `
-        <button type="button" class="studio-gear-slot ${isUnique ? 'is-unique' : ''} ${sd.isCustom ? 'is-custom' : ''} ${isEmptySlot ? 'is-empty-slot' : ''}" data-studio-pick-gear="${escapeHtml(sk)}" ${sd.isLocked || sd.isTwoHandGhost ? 'disabled' : ''}>
-          <span class="studio-gear-slot__thumb">
-            ${sd.isLocked ? '🔒' : item ? `<img src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(title)}" loading="lazy" />` : '＋'}
-          </span>
-          <span class="studio-gear-slot__text">
-            <span class="studio-gear-slot__label">${escapeHtml(en ? (sd.slotLabelEn || sd.slotLabelRu) : sd.slotLabelRu)}${sd.isCustom ? (en ? ' · Custom' : ' · Свой') : ''}</span>
-            <strong class="studio-gear-slot__name">${escapeHtml(title)}</strong>
-            <span class="studio-gear-slot__sub">${escapeHtml(sub)}</span>
-          </span>
-        </button>
-      `;
-    }).join('');
-
     return `
       <div class="studio-gear-editor">
         <div class="studio-gear-toolbar">
@@ -592,11 +561,11 @@
             <button type="button" class="filter-pill ${tKey === 'budget' ? 'is-active' : ''}" data-studio-gear-tier="budget">${escapeHtml(tr('gear.tier.budget'))}</button>
             <button type="button" class="filter-pill ${tKey === 'mid' ? 'is-active' : ''}" data-studio-gear-tier="mid">${escapeHtml(tr('gear.tier.mid'))}</button>
             <button type="button" class="filter-pill ${tKey === 'endgame' ? 'is-active' : ''}" data-studio-gear-tier="endgame">${escapeHtml(tr('gear.tier.endgame'))}</button>
-            <span class="tag-chip">${equippedCount} / ${slotOrder.length}</span>
+            <span class="tag-chip" id="studio-gear-count">${equippedCount} / ${slotOrder.length}</span>
           </div>
           ${dbMeta ? `<span class="tag-chip" title="PathOfBuilding-PoE2 + PoE 2 Trade API">${en ? 'PoE 2 DB:' : 'База PoE 2:'} <strong>${dbMeta.totalCount}</strong> (${dbMeta.uniquesCount} ${en ? 'uniques' : 'уников'} · ${escapeHtml(dbMeta.updatedAt)})</span>` : ''}
         </div>
-        <div class="studio-gear-grid">${slotCards}</div>
+        <div id="studio-paperdoll-host" class="studio-paperdoll-host"></div>
       </div>
     `;
   }
@@ -696,7 +665,7 @@
           <button type="button" class="filter-pill ${tab === 'guide' ? 'is-active' : ''}" data-studio-tab="guide">${escapeHtml(tr('community.tab.guide'))}</button>
         </div>
 
-        <div class="builder-studio__grid ${tab === 'tree' ? 'builder-studio__grid--wide' : ''}">
+        <div class="builder-studio__grid ${tab === 'tree' || tab === 'gear' ? 'builder-studio__grid--wide' : ''}">
           <div class="builder-studio__form">
             ${tabBody}
 
@@ -1021,6 +990,25 @@
         const treeHost = container.querySelector('#studio-tree-host');
         if (treeHost && window.POE2.TreeView) {
           window.POE2.TreeView.render(treeHost, studioStore);
+        }
+      }
+
+      // Mount authentic PoE 2 visual equipment paper-doll if Gear sub-tab is active
+      if (viewState.studioTab === 'gear') {
+        const paperdollHost = container.querySelector('#studio-paperdoll-host');
+        if (paperdollHost && window.POE2.GearGuideView && window.POE2.GearGuideView.mountPaperdollShowcase) {
+          window.POE2.GearGuideView.mountPaperdollShowcase(paperdollHost, studioStore, {
+            tierKey: viewState.studioGearTier || studioState.gearTier || 'endgame',
+            weaponSet: viewState.studioWeaponSet || 1,
+            selectedSlotKey: viewState.studioSelectedSlot || 'weapon',
+            onWeaponSetChange: (ws) => {
+              viewState.studioWeaponSet = ws;
+              window.POE2.CommunityView.render(container, mainStore);
+            },
+            onSelectSlot: (sk) => {
+              viewState.studioSelectedSlot = sk;
+            }
+          });
         }
       }
 

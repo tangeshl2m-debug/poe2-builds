@@ -3182,6 +3182,8 @@
   const SLOT_META = {
     weapon: { labelRu: 'Оружие I', labelEn: 'Main Hand' },
     offhand: { labelRu: 'Вторая рука', labelEn: 'Off Hand' },
+    weapon2: { labelRu: 'Оружие II', labelEn: 'Weapon Set II' },
+    offhand2: { labelRu: 'Вторая рука II', labelEn: 'Off-hand II' },
     helmet: { labelRu: 'Шлем', labelEn: 'Helmet' },
     body: { labelRu: 'Нательный доспех', labelEn: 'Body Armour' },
     gloves: { labelRu: 'Перчатки', labelEn: 'Gloves' },
@@ -3320,6 +3322,8 @@
   }
 
   function mapSlotKeyToFilterType(slotKey) {
+    if (slotKey === 'weapon2') return 'weapon';
+    if (slotKey === 'offhand2') return 'offhand';
     if (slotKey === 'ring1' || slotKey === 'ring2' || slotKey === 'ring3') return 'ring';
     if (slotKey === 'charm1' || slotKey === 'charm2' || slotKey === 'charm3') return 'charm';
     return slotKey;
@@ -3500,23 +3504,24 @@
       };
       const isSlotCustom = (slotKey) => Object.prototype.hasOwnProperty.call(customTier, slotKey);
 
-      const hasWeaponSet2 = Boolean(loadout.weapon2);
+      const hasWeaponSet2 = Boolean(loadout.weapon2 || isBlank || isSlotCustom('weapon2') || isSlotCustom('offhand2'));
       const useSet2 = weaponSetNum === 2 && hasWeaponSet2;
-      const wId = useSet2 ? loadout.weapon2 : pickSlotId('weapon', loadout.weapon);
+      const wId = useSet2 ? pickSlotId('weapon2', loadout.weapon2) : pickSlotId('weapon', loadout.weapon);
       const weaponItem = wId ? resolveItemById(wId) : null;
-      let oId = useSet2 ? (loadout.offhand2 !== undefined ? loadout.offhand2 : null) : pickSlotId('offhand', loadout.offhand);
-      if (!useSet2) {
-        if (weaponItem && weaponItem.twoHanded) {
-          oId = '__two_handed__';
-        } else if (oId === '__two_handed__' && (!weaponItem || !weaponItem.twoHanded)) {
-          oId = null;
-        }
+      let oId = useSet2
+        ? pickSlotId('offhand2', loadout.offhand2 !== undefined ? loadout.offhand2 : null)
+        : pickSlotId('offhand', loadout.offhand);
+      if (weaponItem && weaponItem.twoHanded) {
+        oId = '__two_handed__';
+      } else if (oId === '__two_handed__' && (!weaponItem || !weaponItem.twoHanded)) {
+        oId = null;
       }
 
       const isHollowPalm = buildId === 'monk_martial_hollow_palm' && state.classId === 'monk' && tier.key !== 'budget' && !isSlotCustom('weapon');
       const emptyMsg = isHollowPalm
         ? 'Оружие и вторая рука должны быть пустыми для работы ключевого таланта «Пустая ладонь» (Hollow Palm).'
         : 'Слот свободен.';
+      const slotEmptyMsg = isBlank ? 'Слот свободен — нажмите, чтобы выбрать предмет из базы PoE 2.' : '';
 
       const charms = Array.isArray(loadout.charms) ? loadout.charms : ['stone_charm', 'thawing_charm', 'ruby_charm'];
 
@@ -3540,20 +3545,21 @@
         : affixesBySlot.lifeFlask;
 
       const slots = {
-        weapon: createSlotPayload('weapon', wId, affixesBySlot.weapon, tier, { emptyReason: emptyMsg, tierKey: tier.key, isCustom: !useSet2 && isSlotCustom('weapon') }),
-        offhand: createSlotPayload('offhand', oId, affixesBySlot.offhand, tier, { fallbackWeaponItem: weaponItem, emptyReason: emptyMsg, tierKey: tier.key, isCustom: !useSet2 && isSlotCustom('offhand') }),
-        helmet: createSlotPayload('helmet', pickSlotId('helmet', loadout.helmet), affixesBySlot.helmet, tier, { tierKey: tier.key, isCustom: isSlotCustom('helmet') }),
-        body: createSlotPayload('body', pickSlotId('body', loadout.body), affixesBySlot.body, tier, { tierKey: tier.key, isCustom: isSlotCustom('body') }),
-        gloves: createSlotPayload('gloves', pickSlotId('gloves', loadout.gloves), affixesBySlot.gloves, tier, { tierKey: tier.key, isCustom: isSlotCustom('gloves') }),
-        boots: createSlotPayload('boots', pickSlotId('boots', loadout.boots), affixesBySlot.boots, tier, { tierKey: tier.key, isCustom: isSlotCustom('boots') }),
-        belt: createSlotPayload('belt', pickSlotId('belt', loadout.belt), affixesBySlot.belt, tier, { tierKey: tier.key, isCustom: isSlotCustom('belt') }),
-        amulet: createSlotPayload('amulet', pickSlotId('amulet', loadout.amulet), affixesBySlot.amulet, tier, { tierKey: tier.key, isCustom: isSlotCustom('amulet') }),
-        ring1: createSlotPayload('ring1', pickSlotId('ring1', loadout.ring1), affixesBySlot.ring1, tier, { tierKey: tier.key, isCustom: isSlotCustom('ring1') }),
-        ring2: createSlotPayload('ring2', pickSlotId('ring2', loadout.ring2), affixesBySlot.ring1, tier, { tierKey: tier.key, isCustom: isSlotCustom('ring2') }),
-        lifeFlask: createSlotPayload('lifeFlask', lfId, lifeFlaskAffixes, tier, { tierKey: tier.key, isCustom: isSlotCustom('lifeFlask') }),
-        manaFlask: createSlotPayload('manaFlask', mfId, manaFlaskAffixes, tier, { tierKey: tier.key, isCustom: isSlotCustom('manaFlask') }),
-        charm1: createSlotPayload('charm1', c1Id, charmHint(charm1Item), tier, { tierKey: tier.key, isCustom: isSlotCustom('charm1') }),
+        weapon: createSlotPayload('weapon', wId, affixesBySlot.weapon, tier, { emptyReason: isBlank ? slotEmptyMsg : emptyMsg, tierKey: tier.key, isCustom: useSet2 ? isSlotCustom('weapon2') : isSlotCustom('weapon') }),
+        offhand: createSlotPayload('offhand', oId, affixesBySlot.offhand, tier, { fallbackWeaponItem: weaponItem, emptyReason: isBlank ? slotEmptyMsg : emptyMsg, tierKey: tier.key, isCustom: useSet2 ? isSlotCustom('offhand2') : isSlotCustom('offhand') }),
+        helmet: createSlotPayload('helmet', pickSlotId('helmet', loadout.helmet), affixesBySlot.helmet, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('helmet') }),
+        body: createSlotPayload('body', pickSlotId('body', loadout.body), affixesBySlot.body, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('body') }),
+        gloves: createSlotPayload('gloves', pickSlotId('gloves', loadout.gloves), affixesBySlot.gloves, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('gloves') }),
+        boots: createSlotPayload('boots', pickSlotId('boots', loadout.boots), affixesBySlot.boots, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('boots') }),
+        belt: createSlotPayload('belt', pickSlotId('belt', loadout.belt), affixesBySlot.belt, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('belt') }),
+        amulet: createSlotPayload('amulet', pickSlotId('amulet', loadout.amulet), affixesBySlot.amulet, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('amulet') }),
+        ring1: createSlotPayload('ring1', pickSlotId('ring1', loadout.ring1), affixesBySlot.ring1, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('ring1') }),
+        ring2: createSlotPayload('ring2', pickSlotId('ring2', loadout.ring2), affixesBySlot.ring1, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('ring2') }),
+        lifeFlask: createSlotPayload('lifeFlask', lfId, lifeFlaskAffixes, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('lifeFlask') }),
+        manaFlask: createSlotPayload('manaFlask', mfId, manaFlaskAffixes, tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('manaFlask') }),
+        charm1: createSlotPayload('charm1', c1Id, charmHint(charm1Item), tier, { emptyReason: slotEmptyMsg, tierKey: tier.key, isCustom: isSlotCustom('charm1') }),
         charm2: createSlotPayload('charm2', c2Id, charmHint(charm2Item), tier, {
+          emptyReason: slotEmptyMsg,
           tierKey: tier.key,
           isLocked: charm2Locked,
           lockBadgeRu: 'Т10',
@@ -3561,6 +3567,7 @@
           isCustom: isSlotCustom('charm2'),
         }),
         charm3: createSlotPayload('charm3', c3Id, charmHint(charm3Item), tier, {
+          emptyReason: slotEmptyMsg,
           tierKey: tier.key,
           isLocked: charm3Locked,
           lockBadgeRu: 'Т15+',
@@ -3572,6 +3579,7 @@
       if (state.ascendancyId === 'ritualist' || baseLoadout.ring3 || isSlotCustom('ring3')) {
         const ring3Locked = !isBlank && tier.key === 'budget' && loadout.ring3 === null && !isSlotCustom('ring3');
         slots.ring3 = createSlotPayload('ring3', pickSlotId('ring3', isBlank ? null : (loadout.ring3 || loadout.ring1)), affixesBySlot.ring1, tier, {
+          emptyReason: slotEmptyMsg,
           tierKey: tier.key,
           isLocked: ring3Locked,
           lockBadgeRu: 'Восх.',

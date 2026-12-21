@@ -101,10 +101,10 @@
     };
 
     const titleTip = slotData.isLocked
-      ? `${slotData.slotLabelRu}: ${slotData.emptyReason}`
+      ? `${isEn ? (slotData.slotLabelEn || slotData.slotLabelRu) : slotData.slotLabelRu}: ${slotData.emptyReason}`
       : slotData.isEmpty
-        ? `${slotData.slotLabelRu}: Пусто`
-        : `${slotData.slotLabelRu}: ${getItemPrimaryTitle(item, lang)} (${getItemBaseTitle(item, lang)})`;
+        ? `${isEn ? (slotData.slotLabelEn || slotData.slotLabelRu) : slotData.slotLabelRu}: ${isEn ? 'Empty' : 'Пусто'}`
+        : `${isEn ? (slotData.slotLabelEn || slotData.slotLabelRu) : slotData.slotLabelRu}: ${getItemPrimaryTitle(item, lang)} (${getItemBaseTitle(item, lang)})`;
 
     let artHtml = '';
     if (slotData.isLocked) {
@@ -112,7 +112,7 @@
     } else if (item) {
       artHtml = `<img class="poe2-slot__img" src="${escapeHtml(item.iconImg)}" alt="${escapeHtml(getItemBaseTitle(item, lang))}" decoding="async" />`;
     } else {
-      artHtml = `<span class="poe2-slot__empty-mark">${slotData.slotKey === 'weapon' || slotData.slotKey === 'offhand' ? 'Пусто' : '—'}</span>`;
+      artHtml = `<span class="poe2-slot__empty-mark">${slotData.slotKey === 'weapon' || slotData.slotKey === 'offhand' ? (isEn ? 'Empty' : 'Пусто') : '—'}</span>`;
     }
 
     const socketsHtml = item && !slotData.isTwoHandGhost && !slotData.isEmpty && !slotData.isLocked
@@ -183,14 +183,18 @@
     }
 
     if (slotData.isEmpty || !slotData.item) {
+      const i18nEmpty = window.POE2.I18n;
+      const tEmpty = (k, v) => (i18nEmpty ? i18nEmpty.t(k, v) : k);
+      const emptySlotLabel = lang === 'en' ? (slotData.slotLabelEn || slotData.slotLabelRu) : slotData.slotLabelRu;
+      const emptyTierTitle = lang === 'en' ? tEmpty('gear.tier.' + (tierMeta.key || 'endgame')) : (tierMeta.titleRu || tierMeta.labelRu);
       return `
         <div class="poe2-tooltip poe2-tooltip--empty">
           <div class="poe2-tooltip__header poe2-tooltip__header--empty">
-            <div class="poe2-tooltip__slot-tag">${escapeHtml(tierMeta.titleRu || tierMeta.labelRu)}</div>
-            <div class="poe2-tooltip__title">${escapeHtml(slotData.slotLabelRu)} — Пустой слот</div>
+            <div class="poe2-tooltip__slot-tag">${escapeHtml(emptyTierTitle)}</div>
+            <div class="poe2-tooltip__title">${escapeHtml(emptySlotLabel)} — ${lang === 'en' ? 'Empty Slot' : 'Пустой слот'}</div>
           </div>
           <div class="poe2-tooltip__body">
-            <div class="poe2-tooltip__empty-msg">${escapeHtml(slotData.emptyReason || 'Слот свободен.')}</div>
+            <div class="poe2-tooltip__empty-msg">${escapeHtml(slotData.emptyReason || (lang === 'en' ? 'Slot is empty.' : 'Слот свободен.'))}</div>
             ${(slotData.affixes || []).length ? `
               <div class="poe2-tooltip__sep"></div>
               <div class="poe2-tooltip__mods">
@@ -198,6 +202,18 @@
               </div>
             ` : ''}
             ${renderTooltipProgression(slotData, lang)}
+            ${!slotData.isLocked && !slotData.isTwoHandGhost ? `
+              <div class="poe2-tooltip__actions">
+                <button type="button" class="btn btn--secondary btn--sm" data-open-item-picker="${escapeHtml(slotData.slotKey)}" data-picker-tier="${escapeHtml(tierMeta.key || 'endgame')}">
+                  ${escapeHtml(tEmpty('gear.pickFromDb'))}
+                </button>
+                ${slotData.isCustom ? `
+                  <button type="button" class="btn btn--ghost btn--sm" data-reset-slot-item="${escapeHtml(slotData.slotKey)}" data-picker-tier="${escapeHtml(tierMeta.key || 'endgame')}">
+                    ${escapeHtml(tEmpty('common.default'))}
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
           </div>
         </div>
       `;
@@ -781,6 +797,170 @@
       container.querySelectorAll('[data-gear-input]').forEach((inp) => {
         inp.addEventListener('change', (e) => {
           store.updateGearStat(inp.getAttribute('data-gear-input'), e.target.value);
+        });
+      });
+    },
+
+    mountPaperdollShowcase(hostEl, targetStore, opts = {}) {
+      if (!hostEl || !targetStore) return;
+      const state = targetStore.getState();
+      const cls = targetStore.getCurrentClass();
+      const asc = targetStore.getCurrentAscendancy();
+      const catalog = window.POE2.GearCatalog;
+      const i18n = window.POE2.I18n;
+      const t = (k, v) => (i18n ? i18n.t(k, v) : k);
+      const lang = (window.POE2.Store && window.POE2.Store.getState().lang) || state.lang || 'ru';
+      const isEn = lang === 'en';
+      const activeTierKey = ['budget', 'mid', 'endgame'].includes(opts.tierKey) ? opts.tierKey : (state.gearTier || 'endgame');
+      const requestedWs = Number(opts.weaponSet) === 2 ? 2 : 1;
+      const equipment = catalog.resolveBuildEquipment(state, requestedWs, activeTierKey, false);
+      const slots = equipment.slots;
+      const activeWs = equipment.weaponSet;
+      let selectedSlotKey = (opts.selectedSlotKey && slots[opts.selectedSlotKey]) ? opts.selectedSlotKey : 'weapon';
+      const selSlot = slots[selectedSlotKey] || slots.weapon;
+      const tierDisplayTitle = isEn ? t('gear.tier.' + activeTierKey) : ((equipment.tier && equipment.tier.titleRu) || activeTierKey);
+      const activeCharmsCount = [slots.charm1, slots.charm2, slots.charm3].filter((c) => c && !c.isLocked).length;
+      const bgStyle = cls && cls.bgFile ? `background-image:url('assets/tree/${escapeHtml(cls.bgFile)}');` : '';
+
+      const resolveActualSlotKey = (sk) => (activeWs === 2 && (sk === 'weapon' || sk === 'offhand') ? `${sk}2` : sk);
+
+      hostEl.innerHTML = `
+        <section class="poe2-equip-showcase" aria-label="Path of Exile 2 Equipment">
+          <div class="poe2-paperdoll-panel">
+            <div class="poe2-paperdoll-panel__bg" style="${bgStyle}"></div>
+            <div class="poe2-paperdoll-panel__inner">
+              <div class="poe2-paperdoll-header">
+                <div class="poe2-paperdoll-identity">
+                  <span class="poe2-paperdoll-crest">${cls ? cls.iconSvg : ''}</span>
+                  <div>
+                    <div class="poe2-paperdoll-class">${escapeHtml(isEn ? cls.nameEn : cls.nameRu)} · ${escapeHtml(isEn ? asc.nameEn : asc.nameRu)}</div>
+                    <div class="poe2-paperdoll-sub">${escapeHtml(tierDisplayTitle)} · ${escapeHtml(t('gear.ilvl'))} ${equipment.tier.ilvl} · ${escapeHtml(t('gear.charmsLabel'))} ${activeCharmsCount}/3</div>
+                  </div>
+                </div>
+                <div class="poe2-weapon-switch" role="group" aria-label="Weapon Set">
+                  <button type="button" class="poe2-ws-btn ${activeWs === 1 ? 'is-active' : ''}" data-weapon-set="1">${escapeHtml(t('gear.ws1'))}</button>
+                  <button type="button" class="poe2-ws-btn ${activeWs === 2 ? 'is-active' : ''}" data-weapon-set="2">${escapeHtml(t('gear.ws2'))}</button>
+                </div>
+              </div>
+
+              <div class="poe2-paperdoll-grid ${slots.ring3 ? 'has-ring3' : ''}">
+                <div class="poe2-col-left">
+                  ${renderPaperdollSlot(slots.weapon, selectedSlotKey === 'weapon', lang, 'weapon')}
+                  ${renderPaperdollSlot(slots.gloves, selectedSlotKey === 'gloves', lang, 'armor2x2')}
+                </div>
+
+                <div class="poe2-col-midleft">
+                  ${slots.ring3 ? renderPaperdollSlot(slots.ring3, selectedSlotKey === 'ring3', lang, 'jewel1x1') : '<span class="poe2-jewel-spacer" aria-hidden="true"></span>'}
+                  ${renderPaperdollSlot(slots.ring1, selectedSlotKey === 'ring1', lang, 'jewel1x1')}
+                </div>
+
+                <div class="poe2-col-center">
+                  ${renderPaperdollSlot(slots.helmet, selectedSlotKey === 'helmet', lang, 'helmet')}
+                  ${renderPaperdollSlot(slots.body, selectedSlotKey === 'body', lang, 'body')}
+                  ${renderPaperdollSlot(slots.belt, selectedSlotKey === 'belt', lang, 'belt')}
+                </div>
+
+                <div class="poe2-col-midright">
+                  ${renderPaperdollSlot(slots.amulet, selectedSlotKey === 'amulet', lang, 'jewel1x1')}
+                  ${renderPaperdollSlot(slots.ring2, selectedSlotKey === 'ring2', lang, 'jewel1x1')}
+                </div>
+
+                <div class="poe2-col-right">
+                  ${renderPaperdollSlot(slots.offhand, selectedSlotKey === 'offhand', lang, 'weapon')}
+                  ${renderPaperdollSlot(slots.boots, selectedSlotKey === 'boots', lang, 'armor2x2')}
+                </div>
+              </div>
+
+              <div class="poe2-flask-charm-bar">
+                ${renderPaperdollSlot(slots.lifeFlask, selectedSlotKey === 'lifeFlask', lang, 'flask')}
+                <div class="poe2-charms-cluster">
+                  <div class="poe2-charms-row">
+                    ${renderPaperdollSlot(slots.charm1, selectedSlotKey === 'charm1', lang, 'charm')}
+                    ${renderPaperdollSlot(slots.charm2, selectedSlotKey === 'charm2', lang, 'charm')}
+                    ${renderPaperdollSlot(slots.charm3, selectedSlotKey === 'charm3', lang, 'charm')}
+                  </div>
+                  <div class="poe2-charms-caption">${escapeHtml(t('gear.charmsCaption', { n: activeCharmsCount }))}</div>
+                </div>
+                ${renderPaperdollSlot(slots.manaFlask, selectedSlotKey === 'manaFlask', lang, 'flask')}
+              </div>
+            </div>
+          </div>
+
+          <div class="poe2-item-inspector">
+            <div class="poe2-inspector-body-host">
+              ${renderItemTooltip(selSlot, lang)}
+            </div>
+            <div class="poe2-inspector-hint">${escapeHtml(t('gear.inspectorHint', { tier: tierDisplayTitle }))}</div>
+          </div>
+        </section>
+      `;
+
+      const inspectorBody = hostEl.querySelector('.poe2-inspector-body-host');
+      const paperdollPanel = hostEl.querySelector('.poe2-paperdoll-panel');
+
+      function bindTooltipActions() {
+        hostEl.querySelectorAll('[data-open-item-picker]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sk = btn.getAttribute('data-open-item-picker');
+            const tk = btn.getAttribute('data-picker-tier') || activeTierKey;
+            window.POE2.GearGuideView.openItemPicker(resolveActualSlotKey(sk), tk, targetStore);
+          });
+        });
+        hostEl.querySelectorAll('[data-reset-slot-item]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sk = btn.getAttribute('data-reset-slot-item');
+            const tk = btn.getAttribute('data-picker-tier') || activeTierKey;
+            targetStore.setSlotItem(resolveActualSlotKey(sk), null, tk);
+            window.POE2.showToast(isEn ? 'Slot cleared to default' : 'Слот сброшен');
+          });
+        });
+      }
+
+      function previewSlot(slotKey, pin) {
+        if (!slots[slotKey]) return;
+        if (pin) {
+          selectedSlotKey = slotKey;
+          if (typeof opts.onSelectSlot === 'function') opts.onSelectSlot(slotKey);
+        }
+        if (inspectorBody) {
+          inspectorBody.innerHTML = renderItemTooltip(slots[slotKey], lang);
+          bindTooltipActions();
+        }
+        hostEl.querySelectorAll('[data-equip-slot]').forEach((el) => {
+          el.classList.toggle('is-selected', el.getAttribute('data-equip-slot') === slotKey);
+        });
+      }
+
+      bindTooltipActions();
+
+      hostEl.querySelectorAll('[data-equip-slot]').forEach((btn) => {
+        const key = btn.getAttribute('data-equip-slot');
+        btn.addEventListener('mouseenter', () => previewSlot(key, false));
+        btn.addEventListener('click', () => {
+          const sd = slots[key];
+          if (!sd) return;
+          const wasSelected = selectedSlotKey === key;
+          previewSlot(key, true);
+          if (!sd.isLocked && !sd.isTwoHandGhost && (sd.isEmpty || wasSelected)) {
+            window.POE2.GearGuideView.openItemPicker(resolveActualSlotKey(key), activeTierKey, targetStore);
+          }
+        });
+      });
+
+      paperdollPanel?.addEventListener('mouseleave', () => {
+        previewSlot(selectedSlotKey, false);
+      });
+
+      hostEl.querySelectorAll('[data-weapon-set]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextWs = Number(btn.getAttribute('data-weapon-set')) === 2 ? 2 : 1;
+          if (nextWs === 2 && !equipment.hasWeaponSet2) {
+            window.POE2.showToast(isEn ? 'This build uses only Weapon Set I.' : 'У этого билда используется только основной набор оружия I.');
+            return;
+          }
+          if (typeof opts.onWeaponSetChange === 'function') {
+            opts.onWeaponSetChange(nextWs);
+          }
         });
       });
     },
