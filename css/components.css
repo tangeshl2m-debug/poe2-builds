@@ -48,6 +48,21 @@
   border-color: var(--gold-etched);
 }
 
+.btn--donate {
+  background: linear-gradient(180deg, rgba(212, 165, 68, 0.24) 0%, rgba(168, 118, 34, 0.2) 100%);
+  border-color: rgba(232, 196, 104, 0.65);
+  color: var(--gold-bright);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btn--donate:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(232, 184, 82, 0.36) 0%, rgba(188, 134, 38, 0.3) 100%);
+  border-color: #f3d786;
+  color: #fff2cc;
+  box-shadow: 0 0 14px rgba(232, 196, 104, 0.24);
+}
+
 .btn--ghost {
   background: transparent;
   border-color: var(--border-iron);
@@ -3161,4 +3176,92 @@
     left: 12px;
     right: 12px;
   }
+}
+
+/* =========================================================
+   DonationAlerts Support Modal (v4.1)
+   ========================================================= */
+.donate-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.donate-modal__hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(232, 196, 104, 0.32);
+  background: radial-gradient(circle at top right, rgba(212, 165, 68, 0.14), rgba(18, 15, 12, 0.96) 65%);
+}
+
+.donate-modal__hero h3 {
+  margin: 0;
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 18px;
+  color: var(--gold-bright);
+}
+
+.donate-modal__hero p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--parchment);
+}
+
+.donate-modal__badge {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid rgba(232, 196, 104, 0.5);
+  background: rgba(212, 165, 68, 0.14);
+  color: var(--gold-bright);
+}
+
+.btn--donate-lg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 18px;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.donate-modal__methods {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted-ash);
+}
+
+.donate-modal__link-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.donate-modal__link-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.donate-modal__link-row .input-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.donate-modal__note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted-ash);
+  border-top: 1px solid var(--border-iron);
+  padding-top: 10px;
 }

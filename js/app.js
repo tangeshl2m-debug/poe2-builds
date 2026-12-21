@@ -31,6 +31,60 @@
     if (onReady) onReady(bodyEl);
   };
 
+  const DONATION_URL = 'https://www.donationalerts.com/r/tangeshalfi';
+
+  function openDonateModal() {
+    const i18n = window.POE2.I18n;
+    const t = (k, v) => (i18n ? i18n.t(k, v) : k);
+    const html = `
+      <div class="donate-modal">
+        <div class="donate-modal__hero">
+          <span class="donate-modal__badge">${escapeHtml(t('donate.badge'))}</span>
+          <h3>${escapeHtml(t('donate.heading'))}</h3>
+          <p>${escapeHtml(t('donate.desc'))}</p>
+        </div>
+
+        <a id="donate-open-link" class="btn btn--donate btn--donate-lg" href="${DONATION_URL}" target="_blank" rel="noopener noreferrer">
+          ${escapeHtml(t('donate.cta'))}
+        </a>
+
+        <div class="donate-modal__methods">${escapeHtml(t('donate.methods'))}</div>
+
+        <div class="donate-modal__link-block">
+          <label class="field-label" for="donate-url-input">${escapeHtml(t('donate.copyLabel'))}</label>
+          <div class="donate-modal__link-row">
+            <input id="donate-url-input" type="text" class="input-field" readonly value="${DONATION_URL}" />
+            <button id="donate-copy-btn" type="button" class="btn btn--secondary">${escapeHtml(t('donate.copyBtn'))}</button>
+          </div>
+        </div>
+
+        <div class="donate-modal__note">${escapeHtml(t('donate.note'))}</div>
+      </div>
+    `;
+
+    window.POE2.openModal(t('donate.title'), html, (body) => {
+      const inputEl = body.querySelector('#donate-url-input');
+      const copyBtn = body.querySelector('#donate-copy-btn');
+      copyBtn?.addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(DONATION_URL)
+            .then(() => window.POE2.showToast(t('donate.copiedToast')))
+            .catch(() => {
+              inputEl?.select();
+              try { document.execCommand('copy'); } catch (_) {}
+              window.POE2.showToast(t('donate.copiedToast'));
+            });
+        } else {
+          inputEl?.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          window.POE2.showToast(t('donate.copiedToast'));
+        }
+      });
+    });
+  }
+
+  window.POE2.openDonateModal = openDonateModal;
+
   window.POE2.closeModal = function () {
     const root = document.getElementById('modal-root');
     if (root) root.hidden = true;
@@ -585,6 +639,8 @@
       store.saveCurrentBuild(currentName);
       window.POE2.showToast(window.POE2.I18n.t('toast.saved', { title: store.getState().title }));
     });
+
+    document.getElementById('btn-donate')?.addEventListener('click', openDonateModal);
 
     document.getElementById('btn-auth-account')?.addEventListener('click', () => {
       const service = window.POE2.CommunityService;
