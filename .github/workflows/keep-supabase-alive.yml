@@ -1,0 +1,25 @@
+name: Keep Supabase Project Alive
+
+on:
+  schedule:
+    # Runs every 3 days at 09:00 UTC to prevent Supabase free-tier 7-day auto-pause
+    - cron: '0 9 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Query Supabase REST API (Postgres activity)
+        run: node tools/keep_supabase_alive.mjs
