@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import re
 from collections import deque
 from parse_lua import LuaParser, LUA_PATH
 
@@ -1041,6 +1042,34 @@ def main():
     positions = compute_node_positions(data)
     raw_nodes = data['nodes']
 
+    # PoB2 1.0.1 removed `spriteCoords` (replaced with `ddsCoords`) and switched icons to `.dds`.
+    # When absent, reuse existing local `assets/tree/*.webp` sprite coordinates from poe2RealTree.js.
+    sc = data.get('spriteCoords')
+    existing_sprites = None
+    if not sc:
+        existing_tree_path = os.path.join(OUT_DIR, 'poe2RealTree.js')
+        with open(existing_tree_path, 'r', encoding='utf-8') as ef:
+            rt_txt = ef.read()
+        m = re.search(r'window\.POE2\.REAL_TREE\s*=\s*(\{.*\});\s*\}\)\(\);', rt_txt, re.S)
+        if not m:
+            raise RuntimeError(f"Could not parse existing sprites from {existing_tree_path}")
+        existing_sprites = json.loads(m.group(1)).get('sprites', {})
+        available_skills = set(existing_sprites.get('skills', {}).keys())
+    else:
+        available_skills = set(sc.get('skills.webp', {}).keys())
+
+    def icon_basename(p):
+        return p.replace('\\', '/').split('/')[-1].rsplit('.', 1)[0].lower()
+
+    skill_by_base = {icon_basename(k): k for k in available_skills}
+
+    def resolve_icon(p):
+        if not p:
+            return ''
+        if p in available_skills:
+            return p
+        return skill_by_base.get(icon_basename(p), p)
+
     # Classify nodes and build bidirectional main-tree & ascendancy-tree adjacencies
     main_adj = {}
     asc_adj = {}
@@ -1068,9 +1097,12 @@ def main():
         sid = str(nid_raw)
         if sid not in positions:
             continue
+        # Skip floating PoB2 1.0.1 quest-bonus icons with no tree connections
+        if not nd.get('connections') and 'bonusicons/' in (nd.get('icon') or '').lower():
+            continue
         x, y = positions[sid]
         tcode = node_type_code(nd)
-        icon = nd.get('icon', '')
+        icon = resolve_icon(nd.get('icon', ''))
         if icon:
             used_skill_icons.add(icon)
 
@@ -1080,7 +1112,7 @@ def main():
             opts_out = {}
             for k, v in nd['options'].items():
                 if isinstance(v, dict):
-                    o_icon = v.get('icon', '')
+                    o_icon = resolve_icon(v.get('icon', ''))
                     if o_icon:
                         used_skill_icons.add(o_icon)
                     opts_out[str(k)] = {
@@ -1199,27 +1231,32 @@ def main():
             'ascendancies': ascs_out
         }
 
-    # Extract sprites cleanly
-    sc = data['spriteCoords']
-    skills_sprites = {}
-    for k, v in sc.get('skills.webp', {}).items():
-        if k in used_skill_icons:
-            skills_sprites[k] = [v['x'], v['y'], v['w'], v['h']]
+    # Extract sprites cleanly (reuse existing webp atlas coordinates when PoB2 1.0.1 omits spriteCoords)
+    if sc:
+        skills_sprites = {}
+        for k, v in sc.get('skills.webp', {}).items():
+            if k in used_skill_icons:
+                skills_sprites[k] = [v['x'], v['y'], v['w'], v['h']]
 
-    frames_sprites = {}
-    for k, v in sc.get('frame.webp', {}).items():
-        frames_sprites[k] = [v['x'], v['y'], v['w'], v['h']]
+        frames_sprites = {}
+        for k, v in sc.get('frame.webp', {}).items():
+            frames_sprites[k] = [v['x'], v['y'], v['w'], v['h']]
 
-    group_bg_sprites = {}
-    for k, v in sc.get('group-background.webp', {}).items():
-        group_bg_sprites[k] = [v['x'], v['y'], v['w'], v['h']]
+        group_bg_sprites = {}
+        for k, v in sc.get('group-background.webp', {}).items():
+            group_bg_sprites[k] = [v['x'], v['y'], v['w'], v['h']]
 
-    class_bg_sprites = {}
-    for fname, sub in sc.items():
-        if fname.startswith('background-') and fname.endswith('.webp'):
-            class_bg_sprites[fname] = {
-                k: [v['x'], v['y'], v['w'], v['h']] for k, v in sub.items()
-            }
+        class_bg_sprites = {}
+        for fname, sub in sc.items():
+            if fname.startswith('background-') and fname.endswith('.webp'):
+                class_bg_sprites[fname] = {
+                    k: [v['x'], v['y'], v['w'], v['h']] for k, v in sub.items()
+                }
+    else:
+        skills_sprites = {k: v for k, v in existing_sprites.get('skills', {}).items() if k in used_skill_icons}
+        frames_sprites = existing_sprites.get('frames', {})
+        group_bg_sprites = existing_sprites.get('groupBg', {})
+        class_bg_sprites = existing_sprites.get('classBgs', {})
 
     real_tree_obj = {
         'bounds': bounds,

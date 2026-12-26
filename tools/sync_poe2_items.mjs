@@ -58,6 +58,9 @@ const SLOT_CLASS_RU = {
   'Trap': 'Ловушки',
   'Quiver': 'Колчаны',
   'Shield': 'Щиты',
+  'Tower Shield': 'Башенные щиты',
+  'Crest Shield': 'Гербовые щиты',
+  'Targe': 'Тарчи',
   'Buckler': 'Баклеры',
   'Focus': 'Фокусы',
   'Helmet': 'Шлемы',
@@ -74,7 +77,15 @@ const SLOT_CLASS_RU = {
 function mapClassToSlot(itemClassEn, itemNameEn = '') {
   const cls = String(itemClassEn || '').trim();
   const nm = String(itemNameEn || '').toLowerCase();
-  if (cls === 'Quiver' || cls === 'Shield' || cls === 'Buckler' || cls === 'Focus') return 'offhand';
+  if (
+    cls === 'Quiver' ||
+    cls === 'Shield' ||
+    cls === 'Tower Shield' ||
+    cls === 'Crest Shield' ||
+    cls === 'Targe' ||
+    cls === 'Buckler' ||
+    cls === 'Focus'
+  ) return 'offhand';
   if (cls === 'Helmet') return 'helmet';
   if (cls === 'Body Armour') return 'body';
   if (cls === 'Gloves') return 'gloves';
@@ -143,6 +154,9 @@ function pickFallbackIcon(itemClassEn, slotType, armourObj, nameEn, availableFil
     'Talisman': 'beast_talisman.webp',
     'Quiver': 'penetrating_quiver.webp',
     'Shield': lower.includes('crest') ? 'crest_shield.webp' : 'tower_shield.webp',
+    'Tower Shield': 'tower_shield.webp',
+    'Crest Shield': 'crest_shield.webp',
+    'Targe': 'buckler.webp',
     'Buckler': 'buckler.webp',
     'Focus': 'crystal_focus.webp',
     'Belt': lower.includes('utility') ? 'utility_belt.webp' : lower.includes('fine') ? 'fine_belt.webp' : 'heavy_belt.webp',
@@ -413,15 +427,30 @@ function parseUniqueLuaFile(content) {
   return results;
 }
 
+async function fetchWithRetry(url, headers, timeoutMs = 20000, maxAttempts = 3) {
+  let lastErr;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 async function fetchJson(url, headers, timeoutMs = 20000) {
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+  const res = await fetchWithRetry(url, headers, timeoutMs);
   return res.json();
 }
 
 async function fetchText(url, headers, timeoutMs = 20000) {
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+  const res = await fetchWithRetry(url, headers, timeoutMs);
   return res.text();
 }
 
